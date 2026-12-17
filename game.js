@@ -401,6 +401,7 @@ const BUFF_CARDS_DB = [
     id: 'STEALTH',
     name: 'ステルス【カメレオン】',
     icon: '🦎',
+    cost: 3,
     tag: '光学迷彩',
     scope: 'ALL',
     scopeLabel: '🌐 自軍全体',
@@ -411,6 +412,7 @@ const BUFF_CARDS_DB = [
     id: 'INVINCIBLE',
     name: 'インビンシブル【ゴリラ】',
     icon: '🦍',
+    cost: 3,
     tag: '絶対無敵',
     scope: 'SINGLE',
     scopeLabel: '🎯 味方単体',
@@ -421,6 +423,7 @@ const BUFF_CARDS_DB = [
     id: 'HYPER_BOOST',
     name: 'ハイパーブースト【チーター】',
     icon: '🐆',
+    cost: 2,
     tag: '俊足跳躍',
     scope: 'ALL',
     scopeLabel: '🌐 自軍全体',
@@ -431,6 +434,7 @@ const BUFF_CARDS_DB = [
     id: 'QUICK_STEP',
     name: 'クイックステップ【兎】',
     icon: '🐇',
+    cost: 2,
     tag: 'リキャ半減',
     scope: 'ALL',
     scopeLabel: '🌐 自軍全体',
@@ -441,6 +445,7 @@ const BUFF_CARDS_DB = [
     id: 'MIND_DISRUPT',
     name: 'マインドシャッフル【狐】',
     icon: '🦊',
+    cost: 2,
     tag: '手札破壊',
     scope: 'ENEMY',
     scopeLabel: '⚡ 敵全体',
@@ -451,6 +456,7 @@ const BUFF_CARDS_DB = [
     id: 'SPY_SATELLITE',
     name: 'スパイサテライト【梟】',
     icon: '🦉',
+    cost: 2,
     tag: '情報看破',
     scope: 'ALL',
     scopeLabel: '🌐 看破',
@@ -461,6 +467,7 @@ const BUFF_CARDS_DB = [
     id: 'SCAFFOLD',
     name: 'フォートレス【亀】',
     icon: '🐢',
+    cost: 3,
     tag: '高台要塞',
     scope: 'TILE',
     scopeLabel: '🗺️ 平地マス',
@@ -471,6 +478,7 @@ const BUFF_CARDS_DB = [
     id: 'OVERCHARGE',
     name: 'スナイプレンジ【鷹】',
     icon: '🦅',
+    cost: 3,
     tag: '射程延長',
     scope: 'SINGLE',
     scopeLabel: '🎯 味方単体',
@@ -481,6 +489,7 @@ const BUFF_CARDS_DB = [
     id: 'ANTIHACK',
     name: 'ハックシールド【サイ】',
     icon: '🦏',
+    cost: 2,
     tag: '耐性付与',
     scope: 'SINGLE',
     scopeLabel: '🎯 味方単体',
@@ -491,6 +500,7 @@ const BUFF_CARDS_DB = [
     id: 'ENERGY_SURGE',
     name: 'ギガントサージ【象】',
     icon: '🐘',
+    cost: 3,
     tag: 'HP1.3倍',
     scope: 'SINGLE',
     scopeLabel: '🎯 味方単体',
@@ -1020,9 +1030,9 @@ class HexBastionGame {
     this.unitInspectorBar.classList.remove('active-selection');
     if (this.inspectIcon) this.inspectIcon.textContent = '⚔️';
     if (this.inspectName) this.inspectName.textContent = '駒を選択してください';
-    if (this.inspectRole) this.inspectRole.textContent = '待機中';
+    if (this.inspectRole) this.inspectRole.textContent = this.isBattleActive ? '未選択' : '出撃準備中';
     if (this.inspectSide) {
-      this.inspectSide.textContent = '準備完了';
+      this.inspectSide.textContent = this.isBattleActive ? '自軍操作可' : '編成フェーズ';
       this.inspectSide.className = 'inspector-side-tag player';
     }
     if (this.inspectDesc) {
@@ -1037,6 +1047,7 @@ class HexBastionGame {
       this.inspectStatRecast.style.color = '#94a3b8';
     }
   }
+
 
 
 
@@ -1626,6 +1637,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -1800,6 +1812,7 @@ class HexBastionGame {
     }
 
     this.updateUnitCountUI();
+    this.updateUnitInspector();
   }
 
   getUnitCount(team) {
@@ -1878,6 +1891,7 @@ class HexBastionGame {
     }
     return true;
   }
+
 
 
 
@@ -1986,6 +2000,7 @@ class HexBastionGame {
         height,
         terrain: cell.terrain,
         defaultEmissive: emissiveColor,
+        defaultEdgeColor: edgeColor,
         defaultColor: topColor,
         edgeMat
       };
@@ -2601,20 +2616,31 @@ class HexBastionGame {
 
       let targetLift = 0.0;
       let targetEmissive = mesh.userData.defaultEmissive;
+      let targetIntensity = 0.4;
+      let targetEdgeColor = mesh.userData.defaultEdgeColor || 0x1e3a8a;
 
-      if (isHover) {
+      if (isMoveTarget) {
+        targetLift = isHover ? 0.24 : (0.14 + Math.sin(time * 6.0) * 0.06);
+        targetEmissive = isHover ? 0x4ade80 : 0x22c55e;
+        targetIntensity = isHover ? 1.15 : 0.85;
+        targetEdgeColor = 0x4ade80;
+      } else if (isHover) {
         targetLift = 0.22; // Tactile lift on hover
         targetEmissive = 0x38bdf8;
-      } else if (isMoveTarget) {
-        targetLift = 0.12 + Math.sin(time * 6.0) * 0.06;
-        targetEmissive = 0x22c55e;
+        targetIntensity = 0.8;
+        targetEdgeColor = 0x38bdf8;
       } else if (isDeployTarget) {
         targetEmissive = 0x0284c7;
+        targetIntensity = 0.6;
       }
 
       mesh.position.y += (mesh.userData.baseCenterY + targetLift - mesh.position.y) * 0.3;
       if (mesh.material && mesh.material.emissive) {
         mesh.material.emissive.setHex(targetEmissive);
+        mesh.material.emissiveIntensity = targetIntensity;
+      }
+      if (mesh.userData.edgeMat && mesh.userData.edgeMat.color) {
+        mesh.userData.edgeMat.color.setHex(targetEdgeColor);
       }
     });
   }
@@ -2664,6 +2690,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Movement & Rotation =================
   rotateUnit(unit, delta) {
     if (!unit) return;
@@ -2673,7 +2700,7 @@ class HexBastionGame {
     sounds.playDeploy();
 
     const label = (delta > 0) ? "↻ 順回転" : "↺ 逆回転";
-    this.showFloatingText(label, this.hexToPixel(unit.q, unit.r), '#00e5ff');
+    this.showFloatingText(label, this.getUnitScreenPos(unit), '#00e5ff');
     this.validMoveHexes = this.getValidMovesForUnit(unit);
     this.updateActionStatus();
     this.updateUnitInspector();
@@ -3114,10 +3141,6 @@ class HexBastionGame {
     this.createHitSparks(pos, targetUnit.owner === this.myTeam ? '#ff3366' : '#00e5ff');
     this.showFloatingText(`-${amount} HP`, pos, '#ef4444');
 
-    if (attackerUnit && attackerUnit.owner === this.myTeam) {
-      this.stats.damageDealt += amount;
-    }
-
     // Refresh billboard badge to show real-time remaining HP
     const group = this.unit3DMeshes.get(targetUnit.key);
     if (group) {
@@ -3189,8 +3212,9 @@ class HexBastionGame {
       diff = Math.max(1, Math.round(this.enemyRate * 0.25));
       this.myRate += diff;
     } else {
-      diff = -Math.max(1, Math.round(this.myRate * 0.10));
-      this.myRate = Math.max(100, this.myRate + diff);
+      const rawDiff = -Math.max(1, Math.round(this.myRate * 0.10));
+      this.myRate = Math.max(100, this.myRate + rawDiff);
+      diff = this.myRate - oldRate;
     }
 
     localStorage.setItem('hex_bastion_rate', this.myRate.toString());
@@ -3205,9 +3229,9 @@ class HexBastionGame {
     title.className = isPlayerWin ? 'win-title' : 'lose-title';
     descEl.textContent = isPlayerWin ? '敵の本拠地コアを陥落させました！' : '自軍コアが陥落しました...';
 
-    const sign = diff >= 0 ? `+${diff}` : `${diff}`;
+    const sign = diff > 0 ? `+${diff}` : (diff === 0 ? '±0 / 下限100' : `${diff}`);
     rateDisplay.textContent = `${oldRate} ➔ ${this.myRate} (${sign})`;
-    rateDisplay.style.color = isPlayerWin ? '#34d399' : '#ff3366';
+    rateDisplay.style.color = isPlayerWin ? '#34d399' : (diff === 0 ? '#94a3b8' : '#ff3366');
 
     document.getElementById('stat-reversals').textContent = this.stats.reversals;
     document.getElementById('stat-damage').textContent = this.stats.damageDealt;
@@ -3216,13 +3240,21 @@ class HexBastionGame {
 
   // ================= Buff Cards =================
   useBuffCard(card, targetHexKey = null) {
-    if (card.used) return;
+    if (card.used || !this.isBattleActive || this.isGameOver) return;
+    const cardCost = card.cost || 2;
+    if (this.playerEnergy < cardCost) {
+      this.showFloatingText(`ENERGY不足! (必要: ${cardCost})`, { x: this.centerX, y: Math.max(80, this.centerY - 40) }, '#ff3366');
+      sounds.playAlert();
+      return;
+    }
+
     let success = false;
+    const centerToastPos = { x: this.centerX, y: Math.max(80, this.centerY - 40) };
 
     switch (card.id) {
       case 'STEALTH':
         this.stealthTimer = 10;
-        this.showFloatingText("STEALTH ACTIVE (10s)!", { x: this.centerX, y: this.centerY + 160 }, '#a855f7');
+        this.showFloatingText("🦎 STEALTH ACTIVE (10s)!", centerToastPos, '#a855f7');
         sounds.playBuff();
         success = true;
         break;
@@ -3233,35 +3265,48 @@ class HexBastionGame {
         if (targetUnit && targetUnit.owner === this.myTeam) {
           targetUnit.invincibleTimer = 10;
           sounds.playBuff();
-          this.showFloatingText("INVINCIBLE (10s)!", this.hexToPixel(targetUnit.q, targetUnit.r), '#f59e0b');
+          this.showFloatingText("🦍 INVINCIBLE (10s)!", this.getUnitScreenPos(targetUnit), '#f59e0b');
           success = true;
         }
         break;
 
       case 'HYPER_BOOST':
         this.hyperBoostCharges = 3;
-        this.showFloatingText("JUMP RANGE x2 (3 MOVES)!", { x: this.centerX, y: this.centerY + 160 }, '#38bdf8');
+        if (this.selectedBoardUnitKey && this.units.has(this.selectedBoardUnitKey)) {
+          this.validMoveHexes = this.getValidMovesForUnit(this.units.get(this.selectedBoardUnitKey));
+        }
+        this.showFloatingText("🐆 HYPER BOOST (2マス跳躍×3)!", centerToastPos, '#38bdf8');
         sounds.playBuff();
         success = true;
         break;
 
       case 'QUICK_STEP':
         this.quickStepCharges = 5;
-        this.showFloatingText("MOVE CD -50% (5 MOVES)!", { x: this.centerX, y: this.centerY + 160 }, '#34d399');
+        this.showFloatingText("🐇 QUICK STEP (移動CD半減×5)!", centerToastPos, '#34d399');
         sounds.playBuff();
         success = true;
         break;
 
       case 'MIND_DISRUPT':
+        if (!this.isPvP && this.enemyCards) {
+          const available = BUFF_CARDS_DB.filter(c => !this.enemyCards.some(ec => ec.id === c.id && ec.used));
+          this.enemyCards = this.enemyCards.map(c => {
+            if (c.used) return c;
+            const pool = available.length > 0 ? available : BUFF_CARDS_DB;
+            const pick = pool[Math.floor(Math.random() * pool.length)];
+            return { ...pick, used: false };
+          });
+          this.updateEnemyCardsUI();
+        }
         sounds.playBuff();
-        this.showFloatingText("MIND SHUFFLE SENT!", { x: this.centerX, y: this.centerY + 160 }, '#ec4899');
+        this.showFloatingText("🦊 MIND SHUFFLE!", centerToastPos, '#ec4899');
         success = true;
         break;
 
       case 'SPY_SATELLITE':
         this.spySatelliteActive = true;
         this.updateEnemyCardsUI();
-        this.showFloatingText("SPY SATELLITE ONLINE!", { x: this.centerX, y: this.centerY + 160 }, '#fbbf24');
+        this.showFloatingText("🦉 SPY SATELLITE ONLINE!", centerToastPos, '#fbbf24');
         sounds.playBuff();
         success = true;
         break;
@@ -3282,7 +3327,7 @@ class HexBastionGame {
 
           sounds.playBuff();
           const screenPos = this.getUnitScreenPos(targetUnitEle);
-          this.showFloatingText(`HP x1.3! (${targetUnitEle.hp}/${targetUnitEle.maxHp})`, screenPos, '#22c55e');
+          this.showFloatingText(`🐘 HP x1.3! (${targetUnitEle.hp}/${targetUnitEle.maxHp})`, screenPos, '#22c55e');
           success = true;
         }
         break;
@@ -3294,7 +3339,7 @@ class HexBastionGame {
           cell.terrain = TERRAIN.HIGH_GROUND;
           this.build3DGrid();
           sounds.playBuff();
-          this.showFloatingText("HIGH GROUND ERECTED!", this.hexToPixel(cell.q, cell.r), '#fbbf24');
+          this.showFloatingText("🐢 HIGH GROUND ERECTED!", this.getHexScreenPos(cell.q, cell.r), '#fbbf24');
           success = true;
         }
         break;
@@ -3305,7 +3350,7 @@ class HexBastionGame {
         if (u && u.owner === this.myTeam) {
           u.range += 2;
           sounds.playBuff();
-          this.showFloatingText("RANGE +2!", this.hexToPixel(u.q, u.r), '#00e5ff');
+          this.showFloatingText("🦅 RANGE +2!", this.getUnitScreenPos(u), '#00e5ff');
           success = true;
         }
         break;
@@ -3316,13 +3361,17 @@ class HexBastionGame {
         if (u2 && u2.owner === this.myTeam) {
           u2.shield = (u2.shield || 0) + 1;
           sounds.playBuff();
-          this.showFloatingText("SHIELD +1!", this.hexToPixel(u2.q, u2.r), '#38bdf8');
+          this.showFloatingText("🦏 SHIELD +1!", this.getUnitScreenPos(u2), '#38bdf8');
           success = true;
         }
         break;
     }
 
     if (success) {
+      this.playerEnergy = Math.max(0, this.playerEnergy - cardCost);
+      if (this.energyValEl) this.energyValEl.textContent = `${Math.floor(this.playerEnergy)} / ${this.maxEnergy}`;
+      if (this.energyMeterEl) this.energyMeterEl.style.width = `${(this.playerEnergy / this.maxEnergy) * 100}%`;
+
       card.used = true;
       this.selectedBuffCard = null;
       this.updateBuffCardStyles();
@@ -3355,6 +3404,7 @@ class HexBastionGame {
       this.showFloatingText("CARDS SHUFFLED!", { x: this.centerX, y: this.centerY + 140 }, '#ec4899');
     }
   }
+
 
 
 
@@ -3433,6 +3483,7 @@ class HexBastionGame {
 
 
 
+
   // ================= UI Setup =================
   setupDeckDOM() {
     const container = document.getElementById('unit-deck-container');
@@ -3501,6 +3552,7 @@ class HexBastionGame {
       const el = document.createElement('div');
       el.className = 'tactical-card';
       el.innerHTML = `
+        <span class="card-cost-badge">⚡${card.cost || 2}</span>
         <span class="card-icon">${card.icon}</span>
         <div class="card-name">${card.name}</div>
         <div style="display: flex; gap: 3px; justify-content: center; align-items: center; margin-top: 2px;">
@@ -3510,7 +3562,7 @@ class HexBastionGame {
       `;
 
       el.addEventListener('mouseenter', (e) => {
-        this.showTooltip(e, card.name, `${card.tag} (${card.duration || ''}) ${card.scopeLabel ? '[' + card.scopeLabel + ']' : ''}`, card.desc);
+        this.showTooltip(e, card.name, `⚡コスト:${card.cost || 2} | ${card.tag} (${card.duration || ''}) ${card.scopeLabel ? '[' + card.scopeLabel + ']' : ''}`, card.desc);
       });
       el.addEventListener('mouseleave', () => this.hideTooltip());
 
@@ -3635,7 +3687,7 @@ class HexBastionGame {
     // CPU match or draftTimeLimit <= 0: completely abolish timer (100% unlimited time)
     if (!this.isPvP || this.draftTimeLimit <= 0) {
       if (this.draftTimerBadge) {
-        this.draftTimerBadge.textContent = '⏱️ 時間無制限 (作戦決定で開始)';
+        this.draftTimerBadge.textContent = '⏱️ ドラフト時間: 無制限（作戦決定で出撃）';
       }
       return;
     }
@@ -3749,7 +3801,8 @@ class HexBastionGame {
     this.countdownText.textContent = count;
     sounds.playCountdown();
 
-    const timer = setInterval(() => {
+    if (this.countdownInterval) clearInterval(this.countdownInterval);
+    this.countdownInterval = setInterval(() => {
       count--;
       if (count > 0) {
         this.countdownText.textContent = count;
@@ -3758,7 +3811,8 @@ class HexBastionGame {
         this.countdownText.textContent = 'ENGAGE!';
         sounds.playStartHorn();
       } else {
-        clearInterval(timer);
+        clearInterval(this.countdownInterval);
+        this.countdownInterval = null;
         this.countdownOverlay.classList.add('hidden');
         this.isBattleActive = true;
         this.isCountingDown = false;
@@ -3766,9 +3820,11 @@ class HexBastionGame {
         const startSec = performance.now() / 1000;
         this.aiLastActionTime = startSec + 2.0; // Grace period for player opening move
         this.aiLastCardTime = startSec + 6.0;   // Grace period before CPU uses cards
+        this.updateUnitInspector();
       }
     }, 850);
   }
+
 
 
 
@@ -3806,7 +3862,12 @@ class HexBastionGame {
       this.updateCameraPosition();
     }
 
-    if (this.isBattleActive && !this.isGameOver) {
+    const isOverlayPaused = !this.isPvP && (
+      (this.helpModal && !this.helpModal.classList.contains('hidden')) ||
+      (this.cardArchiveModal && !this.cardArchiveModal.classList.contains('hidden'))
+    );
+
+    if (this.isBattleActive && !this.isGameOver && !isOverlayPaused) {
       if (this.playerEnergy < this.maxEnergy) {
         this.playerEnergy = Math.min(this.maxEnergy, this.playerEnergy + dt * 0.8);
         this.energyValEl.textContent = `${Math.floor(this.playerEnergy)} / ${this.maxEnergy}`;
@@ -3854,6 +3915,9 @@ class HexBastionGame {
     // ================= 2D HUD & Effects Overlay =================
     this.ctx.clearRect(0, 0, this.displayWidth, this.displayHeight);
 
+    // 2D Valid Move Hex Indicators (Glowing Green Ring + 👣 Footprint)
+    this.drawValidMoveIndicators();
+
     // 2D Unit Cooldown Gauges (Prominent white circular line arc around unit)
     this.drawUnitCooldownGauges();
 
@@ -3865,6 +3929,49 @@ class HexBastionGame {
     this.drawFloatingTexts(dt);
 
     requestAnimationFrame((t) => this.render(t));
+  }
+
+  // Project any hex coordinate (q, r) from 3D world space to 2D canvas screen coordinates
+  getHexScreenPos(q, r) {
+    if (this.camera && this.renderer3D && window.THREE) {
+      const { x, z } = this.hexToWorld3D(q, r);
+      const cell = this.grid.get(`${q},${r}`);
+      const topY = cell ? (cell.topY || 0.3) : 0.3;
+      const v = new THREE.Vector3(x, topY + 0.15, z);
+      v.project(this.camera);
+      return {
+        x: (v.x * 0.5 + 0.5) * this.displayWidth,
+        y: (-v.y * 0.5 + 0.5) * this.displayHeight
+      };
+    }
+    return this.hexToPixel(q, r);
+  }
+
+  drawValidMoveIndicators() {
+    if (!this.isBattleActive || !this.validMoveHexes || this.validMoveHexes.length === 0) return;
+    const pulse = 0.7 + 0.3 * Math.sin(performance.now() * 0.008);
+
+    this.validMoveHexes.forEach(key => {
+      const cell = this.grid.get(key);
+      if (!cell) return;
+      const pos = this.getHexScreenPos(cell.q, cell.r);
+      const isHover = (this.hoverHexKey === key);
+
+      this.ctx.save();
+      this.ctx.beginPath();
+      this.ctx.arc(pos.x, pos.y, isHover ? 18 : 15, 0, Math.PI * 2);
+      this.ctx.fillStyle = isHover ? 'rgba(74, 222, 128, 0.35)' : 'rgba(34, 197, 94, 0.22)';
+      this.ctx.fill();
+      this.ctx.lineWidth = isHover ? 3 : 2;
+      this.ctx.strokeStyle = `rgba(74, 222, 128, ${pulse})`;
+      this.ctx.stroke();
+
+      this.ctx.font = '14px sans-serif';
+      this.ctx.textAlign = 'center';
+      this.ctx.textBaseline = 'middle';
+      this.ctx.fillText('👣', pos.x, pos.y);
+      this.ctx.restore();
+    });
   }
 
   // Project 3D unit mesh position directly onto screen canvas so gauges track WASD/orbit flawlessly
@@ -4108,7 +4215,12 @@ class HexBastionGame {
     this.combatBannerEl.style.animation = 'none';
     this.combatBannerEl.offsetHeight;
     this.combatBannerEl.style.animation = null;
+    if (this.combatBannerTimer) clearTimeout(this.combatBannerTimer);
+    this.combatBannerTimer = setTimeout(() => {
+      this.combatBannerEl.classList.add('hidden');
+    }, 1300);
   }
+
 
 
 
@@ -4183,9 +4295,16 @@ class HexBastionGame {
           return null;
         };
 
-        // Priority 1: Move Targeting
-        // If a unit is selected, clicking on a highlighted valid move hex takes absolute precedence over unit hitboxes
-        if (this.selectedBoardUnitKey && this.validMoveHexes && this.validMoveHexes.length > 0) {
+        const firstUnitHit = (unitHits.length > 0 && unitHits[0].object.userData?.unitKey) ? unitHits[0] : null;
+        const firstFloorHit = (floorHits.length > 0 && floorHits[0].object.userData?.key) ? floorHits[0] : null;
+
+        // Priority 1: If clicking directly on the currently selected unit (closer than floor), keep it so left-click rotates!
+        if (this.selectedBoardUnitKey && firstUnitHit && firstUnitHit.object.userData.unitKey === this.selectedBoardUnitKey &&
+            (!firstFloorHit || firstUnitHit.distance <= firstFloorHit.distance + 0.5)) {
+          foundKey = this.selectedBoardUnitKey;
+        }
+        // Priority 2: Move Targeting - clicking on a highlighted valid move hex takes precedence over adjacent unit hitboxes
+        else if (this.selectedBoardUnitKey && this.validMoveHexes && this.validMoveHexes.length > 0) {
           const moveFloorHit = floorHits.find(h => this.validMoveHexes.includes(h.object.userData?.key));
           if (moveFloorHit) {
             foundKey = moveFloorHit.object.userData.key;
@@ -4197,11 +4316,8 @@ class HexBastionGame {
           }
         }
 
-        // Priority 2: Standard Unified Raycasting (Figurines vs Board Floor by Camera Distance)
+        // Priority 3: Standard Unified Raycasting (Figurines vs Board Floor by Camera Distance)
         if (!foundKey) {
-          const firstUnitHit = (unitHits.length > 0 && unitHits[0].object.userData?.unitKey) ? unitHits[0] : null;
-          const firstFloorHit = (floorHits.length > 0 && floorHits[0].object.userData?.key) ? floorHits[0] : null;
-
           if (firstUnitHit && firstFloorHit) {
             // Pick whatever is closest to the camera along the ray
             if (firstUnitHit.distance < firstFloorHit.distance) {
@@ -4355,16 +4471,26 @@ class HexBastionGame {
     document.getElementById('restart-btn').addEventListener('click', () => {
       this.startModal.classList.remove('hidden');
       this.briefingModal.classList.add('hidden');
+      this.countdownOverlay.classList.add('hidden');
+      if (this.combatBannerEl) this.combatBannerEl.classList.add('hidden');
+      if (this.cardAlertBannerEl) this.cardAlertBannerEl.classList.add('hidden');
       this.isBattleActive = false;
+      this.isCountingDown = false;
       if (this.draftTimerInterval) clearInterval(this.draftTimerInterval);
+      if (this.countdownInterval) clearInterval(this.countdownInterval);
     });
 
     document.getElementById('play-again-btn').addEventListener('click', () => {
       document.getElementById('gameover-modal').classList.add('hidden');
       this.startModal.classList.remove('hidden');
       this.briefingModal.classList.add('hidden');
+      this.countdownOverlay.classList.add('hidden');
+      if (this.combatBannerEl) this.combatBannerEl.classList.add('hidden');
+      if (this.cardAlertBannerEl) this.cardAlertBannerEl.classList.add('hidden');
       this.isBattleActive = false;
+      this.isCountingDown = false;
       if (this.draftTimerInterval) clearInterval(this.draftTimerInterval);
+      if (this.countdownInterval) clearInterval(this.countdownInterval);
     });
 
     // Performance Mode Toggles
@@ -4420,7 +4546,12 @@ class HexBastionGame {
       clearInterval(this.draftTimerInterval);
       this.draftTimerInterval = null;
     }
+    if (this.countdownInterval) {
+      clearInterval(this.countdownInterval);
+      this.countdownInterval = null;
+    }
     this.briefingModal.classList.add('hidden');
+    this.countdownOverlay.classList.add('hidden');
     this.startModal.classList.remove('hidden');
     this.isBattleActive = false;
     this.isCountingDown = false;
@@ -4476,6 +4607,15 @@ class HexBastionGame {
     this.matchTime = (this.gameMode === 'TACTICAL') ? Infinity : 300;
     this.playerEnergy = 6;
     this.aiEnergy = 5;
+    if (this.energyValEl) this.energyValEl.textContent = `${Math.floor(this.playerEnergy)} / ${this.maxEnergy}`;
+    if (this.energyMeterEl) this.energyMeterEl.style.width = `${(this.playerEnergy / this.maxEnergy) * 100}%`;
+    if (this.combatBannerEl) this.combatBannerEl.classList.add('hidden');
+    if (this.cardAlertBannerEl) this.cardAlertBannerEl.classList.add('hidden');
+    if (this.tooltipEl) this.tooltipEl.classList.add('hidden');
+    if (this.countdownInterval) {
+      clearInterval(this.countdownInterval);
+      this.countdownInterval = null;
+    }
     this.stats = { reversals: 0, damageDealt: 0 };
     this.selectedDeckIndex = null;
     this.selectedBuffCard = null;
@@ -4531,5 +4671,6 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
 
 

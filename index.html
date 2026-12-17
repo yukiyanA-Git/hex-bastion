@@ -467,8 +467,8 @@
           <p>複雑なマウスドラッグ操作を排し、上部HUDの <strong>[🎥 視点切替]</strong> ボタンをクリックするだけで、立体的な<strong>「斜め3D視点」</strong>と盤面が正確に見渡せる<strong>「真上俯瞰（2.5D）視点」</strong>をいつでもワンタッチで切り替えられます。マウスホイールで距離の拡大縮小も可能です。</p>
         </div>
         <div class="help-section">
-          <h3>🏆 レートシステム（個人数値）</h3>
-          <p>初期値は100。勝てば<strong>相手レートの25%を獲得</strong>、負ければ<strong>自分のレートの10%を失います</strong>（自動保存）。</p>
+          <h3>🏆 レートシステム（個人数値・自動保存）</h3>
+          <p>初期値・下限値は100。勝てば<strong>相手レートの25%を獲得</strong>、負ければ<strong>自分のレートの10%を失います</strong>（ブラウザの <code>localStorage</code> に自動保存されます。なお、VS CPU戦で説明書📖・カード図鑑🃏を開いている間は試合が一時停止します）。</p>
         </div>
       </div>
     </div>
@@ -511,8 +511,9 @@
   <!-- Footer -->
   <footer style="width: 100%; max-width: 900px; margin: 16px auto 32px auto; text-align: center; font-size: 0.78rem; color: #64748b; line-height: 1.8;">
     <div>
-      <a href="https://yukiyanart-feedback-hub.web.app/" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: underline; margin-right: 12px;">プライバシーポリシー ＆ 免責事項</a> |
-      <a href="https://yukiyanart-feedback-hub.web.app/" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: underline; margin-left: 12px;">お問い合わせ (Feedback Hub)</a>
+      <a href="privacy.html" style="color: #38bdf8; text-decoration: underline; margin-right: 10px;">プライバシーポリシー</a> |
+      <a href="terms.html" style="color: #38bdf8; text-decoration: underline; margin: 0 10px;">利用規約</a> |
+      <a href="https://yukiyanart-feedback-hub.web.app/?app_id=hex_bastion" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: underline; margin-left: 10px;">お問い合わせ (Feedback Hub)</a>
     </div>
     <div style="margin-top: 4px;">© 2026 yukiyanArt. All rights reserved.</div>
   </footer>
