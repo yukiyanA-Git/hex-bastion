@@ -3376,6 +3376,7 @@ class HexBastionGame {
       this.selectedBuffCard = null;
       this.updateBuffCardStyles();
       this.updateActionStatus();
+      this.updateUnitInspector();
 
       if (this.isPvP) {
         this.sendP2P({ type: 'CARD_USE', card: { id: card.id, name: card.name }, targetKey: targetHexKey });
@@ -3870,8 +3871,11 @@ class HexBastionGame {
     if (this.isBattleActive && !this.isGameOver && !isOverlayPaused) {
       if (this.playerEnergy < this.maxEnergy) {
         this.playerEnergy = Math.min(this.maxEnergy, this.playerEnergy + dt * 0.8);
-        this.energyValEl.textContent = `${Math.floor(this.playerEnergy)} / ${this.maxEnergy}`;
-        this.energyMeterEl.style.width = `${(this.playerEnergy / this.maxEnergy) * 100}%`;
+        if (this.energyValEl) this.energyValEl.textContent = `${Math.floor(this.playerEnergy)} / ${this.maxEnergy}`;
+        if (this.energyMeterEl) this.energyMeterEl.style.width = `${(this.playerEnergy / this.maxEnergy) * 100}%`;
+        if (!this.selectedBoardUnitKey && this.inspectStatRange) {
+          this.inspectStatRange.textContent = `エネルギー: ${Math.floor(this.playerEnergy)}/${this.maxEnergy}`;
+        }
       }
 
       if (this.gameMode === 'TACTICAL') {
