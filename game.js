@@ -2401,8 +2401,8 @@ class HexBastionGame {
     badgeObj.sprite.position.y = headHeight + 0.35;
     group.add(badgeObj.sprite);
 
-    // 4. Transparent 3D Unit Hitbox Collider (tightly bounds figurine without protruding into neighbor tiles)
-    const hitBoxGeom = new THREE.CylinderGeometry(0.48, 0.48, headHeight + 0.1, 8);
+    // 4. Transparent 3D Unit Hitbox Collider (generous within hex bounds without protruding into neighbor tiles)
+    const hitBoxGeom = new THREE.CylinderGeometry(0.72, 0.72, headHeight + 0.15, 8);
     const hitBoxMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
     const hitBoxMesh = new THREE.Mesh(hitBoxGeom, hitBoxMat);
     hitBoxMesh.position.y = (headHeight + 0.1) / 2;
@@ -4301,21 +4301,31 @@ class HexBastionGame {
 
         const firstUnitHit = (unitHits.length > 0 && unitHits[0].object.userData?.unitKey) ? unitHits[0] : null;
         const firstFloorHit = (floorHits.length > 0 && floorHits[0].object.userData?.key) ? floorHits[0] : null;
+        const selectedUnitHit = this.selectedBoardUnitKey
+          ? unitHits.find(h => h.object.userData?.unitKey === this.selectedBoardUnitKey)
+          : null;
+        const isFirstFloorValidMove = !!(firstFloorHit && this.validMoveHexes && this.validMoveHexes.includes(firstFloorHit.object.userData?.key));
 
-        // Priority 1: If clicking directly on the currently selected unit (closer than floor), keep it so left-click rotates!
-        if (this.selectedBoardUnitKey && firstUnitHit && firstUnitHit.object.userData.unitKey === this.selectedBoardUnitKey &&
-            (!firstFloorHit || firstUnitHit.distance <= firstFloorHit.distance + 0.5)) {
+        // Priority 1: Clicking directly on the selected unit's figurine or its own hex tile -> keep selected so left-click rotates!
+        if (this.selectedBoardUnitKey && (
+            (selectedUnitHit && (!firstFloorHit || !isFirstFloorValidMove || selectedUnitHit.distance <= firstFloorHit.distance + 0.8)) ||
+            (firstFloorHit && firstFloorHit.object.userData?.key === this.selectedBoardUnitKey)
+          )) {
           foundKey = this.selectedBoardUnitKey;
         }
         // Priority 2: Move Targeting - clicking on a highlighted valid move hex takes precedence over adjacent unit hitboxes
         else if (this.selectedBoardUnitKey && this.validMoveHexes && this.validMoveHexes.length > 0) {
-          const moveFloorHit = floorHits.find(h => this.validMoveHexes.includes(h.object.userData?.key));
-          if (moveFloorHit) {
-            foundKey = moveFloorHit.object.userData.key;
+          if (isFirstFloorValidMove) {
+            foundKey = firstFloorHit.object.userData.key;
           } else {
-            const planeKey = getPlaneHexKey();
-            if (planeKey && this.validMoveHexes.includes(planeKey)) {
-              foundKey = planeKey;
+            const moveFloorHit = floorHits.find(h => this.validMoveHexes.includes(h.object.userData?.key));
+            if (moveFloorHit && (!firstFloorHit || moveFloorHit.distance <= firstFloorHit.distance + 0.4)) {
+              foundKey = moveFloorHit.object.userData.key;
+            } else {
+              const planeKey = getPlaneHexKey();
+              if (planeKey && this.validMoveHexes.includes(planeKey)) {
+                foundKey = planeKey;
+              }
             }
           }
         }
@@ -4323,7 +4333,6 @@ class HexBastionGame {
         // Priority 3: Standard Unified Raycasting (Figurines vs Board Floor by Camera Distance)
         if (!foundKey) {
           if (firstUnitHit && firstFloorHit) {
-            // Pick whatever is closest to the camera along the ray
             if (firstUnitHit.distance < firstFloorHit.distance) {
               foundKey = firstUnitHit.object.userData.unitKey;
             } else {
@@ -4335,6 +4344,31 @@ class HexBastionGame {
             foundKey = firstFloorHit.object.userData.key;
           } else {
             foundKey = getPlaneHexKey();
+          }
+        }
+
+        // Priority 4: Forgiving 2D screen-space edge snap for green valid move hexes (prevents accidental deselection on hex borders)
+        if (this.selectedBoardUnitKey && this.validMoveHexes && this.validMoveHexes.length > 0) {
+          const isAlreadyValidTarget = (foundKey === this.selectedBoardUnitKey) ||
+            this.validMoveHexes.includes(foundKey) ||
+            (foundKey && this.units.get(foundKey)?.owner === this.myTeam);
+
+          if (!isAlreadyValidTarget) {
+            let bestMoveKey = null;
+            let bestDist = 28; // px tolerance around green hex center
+            this.validMoveHexes.forEach(mk => {
+              const cell = this.grid.get(mk);
+              if (!cell) return;
+              const sp = this.getHexScreenPos(cell.q, cell.r);
+              const d = Math.hypot(clientX - sp.x, clientY - sp.y);
+              if (d < bestDist) {
+                bestDist = d;
+                bestMoveKey = mk;
+              }
+            });
+            if (bestMoveKey) {
+              foundKey = bestMoveKey;
+            }
           }
         }
       }
