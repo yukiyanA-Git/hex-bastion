@@ -5217,17 +5217,6 @@ class HexBastionGame {
   // Draw white circular line arc around units to clearly visualize recast progress (tracks 3D mesh via WASD)
   drawUnitCooldownGauges() {
     this.units.forEach(unit => {
-      const isSelectedOrActive = (this.selectedBoardUnitKey === unit.key);
-      if (group.userData.glowMat) {
-        group.userData.glowMat.emissiveIntensity = isSelectedOrActive
-          ? (1.35 + 0.35 * Math.sin(performance.now() * 0.008))
-          : 0.95;
-      }
-      if (group.userData.ringMesh) {
-        const ringScale = isSelectedOrActive ? (1.12 + 0.08 * Math.sin(performance.now() * 0.008)) : 1.0;
-        group.userData.ringMesh.scale.set(ringScale, ringScale, 1);
-      }
-
       const isEnemy = (unit.owner === this.enemyTeam);
       const isStealth = (isEnemy && this.enemyStealthTimer > 0) || (!isEnemy && this.stealthTimer > 0);
       if (isStealth) return;
@@ -5970,10 +5959,14 @@ class HexBastionGame {
     const isCtb = (this.gameMode === 'CTB_3V3');
     const tacticalPanel = document.getElementById('tactical-panel');
     const enemyHandPanel = document.getElementById('enemy-hand-panel');
+    const unitDeckPanel = document.getElementById('unit-deck-panel');
+    const energyPanel = document.getElementById('energy-panel');
     if (this.ctbTimelinePanel) this.ctbTimelinePanel.classList.toggle('hidden', !isCtb);
     if (this.ctbCommandPanel) this.ctbCommandPanel.classList.toggle('hidden', !isCtb);
     if (tacticalPanel) tacticalPanel.classList.toggle('hidden', isCtb);
     if (enemyHandPanel) enemyHandPanel.classList.toggle('hidden', isCtb);
+    if (unitDeckPanel) unitDeckPanel.classList.toggle('hidden', isCtb);
+    if (energyPanel) energyPanel.classList.toggle('hidden', isCtb);
 
     if (isCtb) {
       this.ctbMode = 'idle';
