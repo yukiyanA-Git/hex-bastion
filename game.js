@@ -1781,9 +1781,11 @@ class HexBastionGame {
     if (!this.camera) return;
     const baseTheta = this.isFlipped ? (Math.PI / 6 + Math.PI) : (Math.PI / 6);
     this.cameraTheta = baseTheta;
-    const x = this.cameraRadius * Math.sin(this.cameraPhi) * Math.sin(this.cameraTheta);
-    const y = this.cameraRadius * Math.cos(this.cameraPhi);
-    const z = this.cameraRadius * Math.sin(this.cameraPhi) * Math.cos(this.cameraTheta);
+    const mobileScale = (window.innerWidth <= 520) ? 1.38 : 1.0;
+    const effectiveRadius = this.cameraRadius * mobileScale;
+    const x = effectiveRadius * Math.sin(this.cameraPhi) * Math.sin(this.cameraTheta);
+    const y = effectiveRadius * Math.cos(this.cameraPhi);
+    const z = effectiveRadius * Math.sin(this.cameraPhi) * Math.cos(this.cameraTheta);
 
     // Shift camera target slightly towards the friendly side so bottom player core & spawn hexes have generous margin
     const lookOffset = 0.9;
@@ -1963,6 +1965,7 @@ class HexBastionGame {
       this.inspectStatRecast.style.color = '#94a3b8';
     }
   }
+
 
 
 
@@ -2581,6 +2584,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -2877,6 +2881,7 @@ class HexBastionGame {
 
 
 
+
   // ================= 3D HEX PILLARS GENERATION (TRUE ELEVATION) =================
   build3DGrid() {
     if (!this.scene || !window.THREE) return;
@@ -3158,6 +3163,9 @@ class HexBastionGame {
     if (group.userData.baseMat) {
       group.userData.baseMat.emissive.setHex(teamColor);
     }
+    if (group.userData.armorMat) {
+      group.userData.armorMat.emissive.setHex(teamColor);
+    }
     if (group.userData.glowMat) {
       group.userData.glowMat.color.setHex(glowColor);
       group.userData.glowMat.emissive.setHex(glowColor);
@@ -3198,18 +3206,36 @@ class HexBastionGame {
       roughness: 0.1
     });
 
-    // 1. Base Pedestal (Hexagonal disc, larger size 0.75)
-    const baseGeom = new THREE.CylinderGeometry(0.68, 0.78, 0.22, 6);
+    // 1. Ground Drop Shadow + Glowing Float Pedestal + Neon Ring
+    const shadowGeom = new THREE.CircleGeometry(0.98, 24);
+    shadowGeom.rotateX(-Math.PI / 2);
+    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false });
+    const shadowMesh = new THREE.Mesh(shadowGeom, shadowMat);
+    shadowMesh.position.y = 0.02;
+    group.add(shadowMesh);
+
+    const outlineMat = new THREE.MeshBasicMaterial({ color: 0x020617, side: THREE.BackSide });
+    const addWithOutline = (mesh, outlineScale = 1.08) => {
+      group.add(mesh);
+      const outMesh = new THREE.Mesh(mesh.geometry, outlineMat);
+      outMesh.position.copy(mesh.position);
+      outMesh.rotation.copy(mesh.rotation);
+      outMesh.scale.copy(mesh.scale).multiplyScalar(outlineScale);
+      group.add(outMesh);
+      return mesh;
+    };
+
+    const baseGeom = new THREE.CylinderGeometry(0.74, 0.84, 0.18, 6);
     const baseMesh = new THREE.Mesh(baseGeom, baseMat);
-    baseMesh.position.y = 0.11;
+    baseMesh.position.y = 0.15;
     baseMesh.castShadow = true;
     baseMesh.receiveShadow = true;
-    group.add(baseMesh);
+    addWithOutline(baseMesh, 1.07);
 
-    // Glowing Neon Ring around Base
-    const ringGeom = new THREE.RingGeometry(0.8, 0.92, 16);
+    // Bright Glowing Neon Float Ring around Base
+    const ringGeom = new THREE.RingGeometry(0.84, 1.02, 24);
     ringGeom.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({ color: glowColor, side: THREE.DoubleSide });
+    const ringMat = new THREE.MeshBasicMaterial({ color: glowColor, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
     const ringMesh = new THREE.Mesh(ringGeom, ringMat);
     ringMesh.position.y = 0.05;
     group.add(ringMesh);
@@ -3221,7 +3247,7 @@ class HexBastionGame {
     const cdCtx = cdCanvas.getContext('2d');
     const cdTexture = new THREE.CanvasTexture(cdCanvas);
     cdTexture.minFilter = THREE.LinearFilter;
-    const cdGeom = new THREE.PlaneGeometry(1.85, 1.85);
+    const cdGeom = new THREE.PlaneGeometry(1.9, 1.9);
     cdGeom.rotateX(-Math.PI / 2);
     const cdMat = new THREE.MeshBasicMaterial({
       map: cdTexture,
@@ -3236,83 +3262,201 @@ class HexBastionGame {
     group.userData.cooldownCtx = cdCtx;
     group.userData.cooldownTexture = cdTexture;
 
-    // Attack Direction Arrow Floor Projector (Bold & unmistakable facing chevron)
+    // Large High-Brightness Attack Direction Marker (Outer Team Chevron + Inner White Core)
     const arrowShape = new THREE.Shape();
-    arrowShape.moveTo(0, 0.95);
-    arrowShape.lineTo(-0.36, 0.12);
-    arrowShape.lineTo(-0.14, 0.12);
-    arrowShape.lineTo(-0.14, -0.58);
-    arrowShape.lineTo(0.14, -0.58);
-    arrowShape.lineTo(0.14, 0.12);
-    arrowShape.lineTo(0.36, 0.12);
+    arrowShape.moveTo(0, 1.18);
+    arrowShape.lineTo(-0.48, 0.22);
+    arrowShape.lineTo(-0.18, 0.22);
+    arrowShape.lineTo(-0.18, -0.58);
+    arrowShape.lineTo(0.18, -0.58);
+    arrowShape.lineTo(0.18, 0.22);
+    arrowShape.lineTo(0.48, 0.22);
     arrowShape.closePath();
     const arrowGeom = new THREE.ShapeGeometry(arrowShape);
     arrowGeom.rotateX(-Math.PI / 2);
-    const arrowMat = new THREE.MeshBasicMaterial({ color: glowColor, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+    const arrowMat = new THREE.MeshBasicMaterial({ color: glowColor, side: THREE.DoubleSide, transparent: true, opacity: 0.96 });
     const dirArrowMesh = new THREE.Mesh(arrowGeom, arrowMat);
-    dirArrowMesh.position.set(0, 0.075, -0.35);
+    dirArrowMesh.position.set(0, 0.08, -0.45);
     group.add(dirArrowMesh);
 
-    let headHeight = 1.6;
+    const innerArrowGeom = new THREE.ShapeGeometry(arrowShape);
+    innerArrowGeom.rotateX(-Math.PI / 2);
+    const innerArrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+    const dirArrowInner = new THREE.Mesh(innerArrowGeom, innerArrowMat);
+    dirArrowInner.scale.set(0.55, 1, 0.65);
+    dirArrowInner.position.set(0, 0.09, -0.5);
+    group.add(dirArrowInner);
 
-    // 2. Unit-Specific Cyber Chess Piece Figurines
+    let headHeight = 1.9;
+    const armorMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      emissive: teamColor,
+      emissiveIntensity: 0.22,
+      metalness: 0.78,
+      roughness: 0.28
+    });
+
+    // 2. Unit-Specific Characterful Cyber Silhouettes (Head + Torso + Weapon + Team Seams)
     switch (unit.id) {
       case 'ARROW': {
-        // Double Hex Spire + Sleek Needles
-        headHeight = 1.9;
-        const towerGeom = new THREE.ConeGeometry(0.46, 1.5, 6);
-        const towerMesh = new THREE.Mesh(towerGeom, glowMat);
-        towerMesh.position.y = 0.85;
-        towerMesh.castShadow = true;
-        group.add(towerMesh);
+        // Tall, slender winged ranger with large forward energy bow
+        headHeight = 2.25;
+        // Torso (tall slender tapered body)
+        const torsoGeom = new THREE.CylinderGeometry(0.24, 0.36, 1.05, 6);
+        const torsoMesh = new THREE.Mesh(torsoGeom, armorMat);
+        torsoMesh.position.y = 0.78;
+        torsoMesh.castShadow = true;
+        addWithOutline(torsoMesh, 1.09);
 
-        // Sweeping Sonic Wings
-        const wingGeom = new THREE.BoxGeometry(0.9, 0.08, 0.4);
-        wingGeom.rotateX(Math.PI / 6);
-        const wingMesh = new THREE.Mesh(wingGeom, baseMat);
-        wingMesh.position.set(0, 0.65, 0.1);
-        group.add(wingMesh);
+        // Glowing chest/back vertical team seam line
+        const seamGeom = new THREE.BoxGeometry(0.1, 0.95, 0.56);
+        const seamMesh = new THREE.Mesh(seamGeom, glowMat);
+        seamMesh.position.y = 0.78;
+        group.add(seamMesh);
+
+        // Head (crested ranger helm + glowing forward visor)
+        const headGeom = new THREE.ConeGeometry(0.24, 0.48, 6);
+        const headMesh = new THREE.Mesh(headGeom, armorMat);
+        headMesh.position.y = 1.56;
+        addWithOutline(headMesh, 1.1);
+
+        const visorGeom = new THREE.BoxGeometry(0.3, 0.09, 0.22);
+        const visorMesh = new THREE.Mesh(visorGeom, glowMat);
+        visorMesh.position.set(0, 1.48, -0.16);
+        group.add(visorMesh);
+
+        // Swept tall wing fins on shoulders
+        [-1, 1].forEach(side => {
+          const wingGeom = new THREE.BoxGeometry(0.1, 0.95, 0.42);
+          const wingMesh = new THREE.Mesh(wingGeom, armorMat);
+          wingMesh.position.set(side * 0.46, 1.15, 0.14);
+          wingMesh.rotation.z = -side * 0.38;
+          wingMesh.rotation.x = 0.25;
+          addWithOutline(wingMesh, 1.1);
+
+          const tipGeom = new THREE.BoxGeometry(0.12, 0.88, 0.09);
+          const tipMesh = new THREE.Mesh(tipGeom, glowMat);
+          tipMesh.position.set(side * 0.52, 1.18, 0.28);
+          tipMesh.rotation.z = -side * 0.38;
+          tipMesh.rotation.x = 0.25;
+          group.add(tipMesh);
+        });
+
+        // Large forward-pointing Energy Bow + Arrow Shaft
+        const bowGeom = new THREE.TorusGeometry(0.62, 0.075, 6, 14, Math.PI * 1.1);
+        bowGeom.rotateX(Math.PI / 2);
+        bowGeom.rotateZ(Math.PI * 0.05);
+        const bowMesh = new THREE.Mesh(bowGeom, glowMat);
+        bowMesh.position.set(0, 1.0, -0.32);
+        group.add(bowMesh);
+
+        const arrowShaftGeom = new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6);
+        arrowShaftGeom.rotateX(Math.PI / 2);
+        const arrowShaft = new THREE.Mesh(arrowShaftGeom, glowMat);
+        arrowShaft.position.set(0, 1.0, -0.68);
+        group.add(arrowShaft);
         break;
       }
       case 'TANK': {
-        // Heavy Hex-Shield Fortress + Armored Core
-        headHeight = 1.7;
-        const coreGeom = new THREE.BoxGeometry(0.85, 0.9, 0.85);
-        const coreMesh = new THREE.Mesh(coreGeom, baseMat);
-        coreMesh.position.y = 0.55;
+        // Wide, bulky armored juggernaut + giant front shield + twin pauldrons
+        headHeight = 1.95;
+        // Heavy Torso
+        const coreGeom = new THREE.BoxGeometry(1.02, 0.88, 0.86);
+        const coreMesh = new THREE.Mesh(coreGeom, armorMat);
+        coreMesh.position.y = 0.68;
         coreMesh.castShadow = true;
-        group.add(coreMesh);
+        addWithOutline(coreMesh, 1.07);
 
-        // Massive Curved Shield Plate in Front
-        const shieldGeom = new THREE.CylinderGeometry(0.65, 0.65, 1.05, 6, 1, false, 0, Math.PI);
-        const shieldMesh = new THREE.Mesh(shieldGeom, glowMat);
-        shieldMesh.position.set(0, 0.6, -0.35);
+        // Glowing armor belt/seam
+        const beltGeom = new THREE.BoxGeometry(1.08, 0.12, 0.92);
+        const beltMesh = new THREE.Mesh(beltGeom, glowMat);
+        beltMesh.position.y = 0.55;
+        group.add(beltMesh);
+
+        // Heavy Twin Shoulder Pauldrons
+        [-1, 1].forEach(side => {
+          const pGeom = new THREE.BoxGeometry(0.42, 0.52, 0.68);
+          const pMesh = new THREE.Mesh(pGeom, armorMat);
+          pMesh.position.set(side * 0.68, 0.95, 0.04);
+          addWithOutline(pMesh, 1.09);
+
+          const pTrim = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.71), glowMat);
+          pTrim.position.set(side * 0.68, 1.08, 0.04);
+          group.add(pTrim);
+        });
+
+        // Knight Helmet Head + T-Visor
+        const helmGeom = new THREE.CylinderGeometry(0.28, 0.32, 0.38, 6);
+        const helmMesh = new THREE.Mesh(helmGeom, armorMat);
+        helmMesh.position.set(0, 1.32, 0);
+        addWithOutline(helmMesh, 1.09);
+
+        const tVisor = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.11, 0.24), glowMat);
+        tVisor.position.set(0, 1.3, -0.2);
+        group.add(tVisor);
+
+        // Massive Curved Riot Shield in Front
+        const shieldGeom = new THREE.CylinderGeometry(0.84, 0.88, 1.18, 6, 1, false, 0, Math.PI);
+        const shieldMesh = new THREE.Mesh(shieldGeom, armorMat);
+        shieldMesh.position.set(0, 0.74, -0.32);
         shieldMesh.rotation.y = Math.PI;
         shieldMesh.castShadow = true;
-        group.add(shieldMesh);
+        addWithOutline(shieldMesh, 1.06);
+
+        // Glowing Shield Crest (Cross)
+        const crestV = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.85, 0.14), glowMat);
+        crestV.position.set(0, 0.74, -0.96);
+        group.add(crestV);
+        const crestH = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.14), glowMat);
+        crestH.position.set(0, 0.82, -0.94);
+        group.add(crestH);
         break;
       }
       case 'SNIPER': {
-        // Dual Magnetic Railgun Cannons + Tripod Mount + Long Scope
-        headHeight = 1.8;
-        const podGeom = new THREE.CylinderGeometry(0.42, 0.48, 0.65, 6);
-        const podMesh = new THREE.Mesh(podGeom, baseMat);
-        podMesh.position.y = 0.45;
+        // Low, wide & long heavy sniper railgun with thick barrel & glowing accelerator lines
+        headHeight = 1.55;
+        // Low Wide Gun-Carriage Torso
+        const podGeom = new THREE.BoxGeometry(0.92, 0.44, 1.08);
+        const podMesh = new THREE.Mesh(podGeom, armorMat);
+        podMesh.position.set(0, 0.44, 0.12);
         podMesh.castShadow = true;
-        group.add(podMesh);
+        addWithOutline(podMesh, 1.08);
 
-        // Long Rail Barrel (extends 1.6 units forward)
-        const bGeom1 = new THREE.CylinderGeometry(0.11, 0.11, 1.75, 6);
-        bGeom1.rotateX(Math.PI / 2);
-        const barrel1 = new THREE.Mesh(bGeom1, glowMat);
-        barrel1.position.set(0, 0.58, -0.75);
-        group.add(barrel1);
+        // Glowing Side Flank Seam Lines
+        [-0.48, 0.48].forEach(xOff => {
+          const sideGlow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.98), glowMat);
+          sideGlow.position.set(xOff, 0.46, 0.12);
+          group.add(sideGlow);
+        });
 
-        // Accelerator Coils
-        [-0.3, -0.6, -0.9, -1.2].forEach(zOffset => {
-          const cGeom = new THREE.TorusGeometry(0.18, 0.04, 6, 12);
+        // Compact Head Sensor Turret + Cyclops Lens
+        const turretGeom = new THREE.BoxGeometry(0.42, 0.28, 0.44);
+        const turretMesh = new THREE.Mesh(turretGeom, armorMat);
+        turretMesh.position.set(0, 0.82, 0.2);
+        addWithOutline(turretMesh, 1.1);
+
+        const lensMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.16, 8), glowMat);
+        lensMesh.rotation.x = Math.PI / 2;
+        lensMesh.position.set(0, 0.82, -0.04);
+        group.add(lensMesh);
+
+        // Thick Long Horizontal Railgun Barrel
+        const barrelBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 1.88), armorMat);
+        barrelBody.position.set(0, 0.62, -0.58);
+        addWithOutline(barrelBody, 1.09);
+
+        // Glowing Twin Accelerator Rails along Barrel
+        [-0.17, 0.17].forEach(xOff => {
+          const railGlow = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 1.92), glowMat);
+          railGlow.position.set(xOff, 0.62, -0.6);
+          group.add(railGlow);
+        });
+
+        // 3 Glowing Muzzle Rings
+        [-0.55, -0.95, -1.35].forEach(zOffset => {
+          const cGeom = new THREE.TorusGeometry(0.24, 0.05, 6, 12);
           const coil = new THREE.Mesh(cGeom, glowMat);
-          coil.position.set(0, 0.58, zOffset);
+          coil.position.set(0, 0.62, zOffset);
           group.add(coil);
         });
         break;
@@ -3407,7 +3551,9 @@ class HexBastionGame {
       unitKey: unit.key,
       glowMat,
       baseMat,
+      armorMat,
       ringMat,
+      ringMesh,
       arrowMat,
       hitBoxMesh,
       teamColor,
@@ -3533,6 +3679,17 @@ class HexBastionGame {
         }
 
         group.userData.cooldownTexture.needsUpdate = true;
+      }
+
+      const isSelectedOrActive = (this.selectedBoardUnitKey === unit.key);
+      if (group.userData.glowMat) {
+        group.userData.glowMat.emissiveIntensity = isSelectedOrActive
+          ? (1.35 + 0.35 * Math.sin(performance.now() * 0.008))
+          : 0.95;
+      }
+      if (group.userData.ringMesh) {
+        const ringScale = isSelectedOrActive ? (1.12 + 0.08 * Math.sin(performance.now() * 0.008)) : 1.0;
+        group.userData.ringMesh.scale.set(ringScale, ringScale, 1);
       }
 
       const isEnemy = (unit.owner === this.enemyTeam);
@@ -3692,6 +3849,7 @@ class HexBastionGame {
       }
     }
   }
+
 
 
 
@@ -4416,6 +4574,7 @@ class HexBastionGame {
 
 
 
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -4488,6 +4647,7 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
 
 
 
@@ -4838,6 +4998,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Rendering Loop =================
   render(currentTime) {
     const dt = (currentTime - this.lastTime) / 1000 || 0;
@@ -5056,6 +5217,17 @@ class HexBastionGame {
   // Draw white circular line arc around units to clearly visualize recast progress (tracks 3D mesh via WASD)
   drawUnitCooldownGauges() {
     this.units.forEach(unit => {
+      const isSelectedOrActive = (this.selectedBoardUnitKey === unit.key);
+      if (group.userData.glowMat) {
+        group.userData.glowMat.emissiveIntensity = isSelectedOrActive
+          ? (1.35 + 0.35 * Math.sin(performance.now() * 0.008))
+          : 0.95;
+      }
+      if (group.userData.ringMesh) {
+        const ringScale = isSelectedOrActive ? (1.12 + 0.08 * Math.sin(performance.now() * 0.008)) : 1.0;
+        group.userData.ringMesh.scale.set(ringScale, ringScale, 1);
+      }
+
       const isEnemy = (unit.owner === this.enemyTeam);
       const isStealth = (isEnemy && this.enemyStealthTimer > 0) || (!isEnemy && this.stealthTimer > 0);
       if (isStealth) return;
@@ -5280,6 +5452,7 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
 
 
 
@@ -6253,6 +6426,7 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
 
 
 

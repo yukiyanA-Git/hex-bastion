@@ -2052,4 +2052,86 @@ body {
   border-color: rgba(244, 63, 94, 0.45);
 }
 
+/* ================= Mobile (390px) Responsive Polish ================= */
+@media (max-width: 600px) {
+  #top-hud {
+    padding: 4px 8px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .core-status {
+    width: auto;
+    min-width: 110px;
+    flex: 1;
+    gap: 5px;
+  }
+  .core-icon { font-size: 16px; }
+  .core-label { font-size: 0.65rem; }
+  .core-sub-row { font-size: 0.68rem; }
+  .match-info { min-width: 58px; }
+  #game-timer { font-size: 0.95rem; }
+  .top-controls {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .hud-pill-btn, .hud-btn {
+    padding: 3px 6px;
+    font-size: 0.68rem;
+  }
+  .ctb-timeline-panel {
+    top: 6px;
+    left: 6px;
+    width: 132px;
+    padding: 5px 6px;
+  }
+  .ctb-timeline-header {
+    font-size: 0.65rem;
+    margin-bottom: 3px;
+    padding-bottom: 3px;
+  }
+  .ctb-slot {
+    padding: 2px 4px;
+    font-size: 0.66rem;
+  }
+  .ctb-slot:nth-child(n+6) {
+    display: none;
+  }
+  #bottom-hud {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .unit-inspector-bar {
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  .inspector-desc, .inspector-controls-hint {
+    display: none;
+  }
+  .inspector-stat-pill {
+    font-size: 0.66rem;
+    padding: 1px 5px;
+  }
+  .ctb-command-panel {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .ctb-active-badge {
+    font-size: 0.7rem;
+    padding: 2px 6px;
+  }
+  .ctb-action-btn {
+    padding: 4px 7px;
+    font-size: 0.72rem;
+  }
+  .ctb-cards-row {
+    gap: 4px;
+  }
+  .ctb-card-btn {
+    padding: 3px 5px;
+    font-size: 0.66rem;
+  }
+}
+
 
