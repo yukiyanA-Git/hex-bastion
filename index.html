@@ -11,7 +11,7 @@
   <meta property="og:image" content="icon.jpg">
   <!-- Google AdSense Ownership Verification -->
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5012440476019514" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="style.css?v=20261217">
+  <link rel="stylesheet" href="style.css?v=20261218">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
@@ -76,6 +76,17 @@
       <!-- Overlay Messages & Banners -->
       <div id="combat-banner" class="hidden">REVERSAL!</div>
       <div id="card-alert-banner" class="hidden">相手が【ステルス】を発動！</div>
+
+      <!-- CTB Turn Order Timeline (Shown in CTB 3v3 Mode) -->
+      <aside id="ctb-timeline-panel" class="ctb-timeline-panel hidden">
+        <div class="ctb-timeline-header">
+          <span>⏱️ CTB 行動順</span>
+          <span id="ctb-turn-badge" class="ctb-turn-badge">T1</span>
+        </div>
+        <div id="ctb-timeline-list" class="ctb-timeline-list">
+          <!-- Dynamic 8 turn slots -->
+        </div>
+      </aside>
     </main>
 
     <!-- Bottom HUD (Player Hand, Mana, Units, Unit Inspector) -->
@@ -115,6 +126,24 @@
               <span class="core-hp-text"><span id="player-hp">20</span> / 20</span>
               <span class="unit-count-badge">駒: <span id="player-unit-count">3/4</span></span>
             </div>
+          </div>
+        </div>
+
+        <!-- CTB 3v3 Command & Card Panel (Shown in CTB 3v3 Mode) -->
+        <div id="ctb-command-panel" class="ctb-command-panel hidden">
+          <div class="ctb-cmd-top">
+            <span id="ctb-active-badge" class="ctb-active-badge">🏹 アロー の番</span>
+            <div class="ctb-action-btns">
+              <button id="ctb-btn-move" class="ctb-action-btn" data-mode="move">👣 移動 <small>軽</small></button>
+              <button id="ctb-btn-attack" class="ctb-action-btn" data-mode="attack">⚔️ <span id="ctb-atk-label">攻撃</span> <small id="ctb-atk-weight">中</small></button>
+              <button id="ctb-btn-rotate" class="ctb-action-btn" data-mode="rotate">↻ 回転 <small>軽</small></button>
+              <button id="ctb-btn-wait" class="ctb-action-btn">⏳ 待機 <small>軽</small></button>
+              <button id="ctb-btn-finish-move" class="ctb-action-btn ctb-finish-btn hidden">✅ 行動終了</button>
+              <button id="ctb-btn-cancel-card" class="ctb-action-btn ctb-cancel-btn hidden">✖ カード解除</button>
+            </div>
+          </div>
+          <div id="ctb-cards-row" class="ctb-cards-row">
+            <!-- Dynamic CTB Tactical Cards -->
           </div>
         </div>
 
@@ -189,6 +218,10 @@
       <div id="setup-cpu-panel" class="setup-subpanel">
         <div class="setup-label">▼ 戦闘規模を選択</div>
         <div class="scale-buttons-row">
+          <button id="cpu-scale-ctb" class="scale-btn" data-scale="CTB_3V3">
+            <span class="scale-title">⏱️ 3対3 (CTBターン制)</span>
+            <span class="scale-desc">FF10式行動順 / ギミック戦略</span>
+          </button>
           <button id="cpu-scale-5" class="scale-btn active">
             <span class="scale-title">⚡ 5対5 (BLITZ)</span>
             <span class="scale-desc">標準リキャ / 5分戦</span>
@@ -518,6 +551,6 @@
     <div style="margin-top: 4px;">© 2026 yukiyanArt. All rights reserved.</div>
   </footer>
 
-  <script src="game.js?v=20261217b"></script>
+  <script src="game.js?v=20261218"></script>
 </body>
 </html>

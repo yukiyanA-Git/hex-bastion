@@ -21,6 +21,17 @@ const mathCode = mathRaw
   .replace(/export function /g, 'function ')
   .replace(/export const /g, 'const ');
 
+// 2.5 CTB Modules
+const ctbConfigRaw = fs.readFileSync(path.join(srcDir, 'ctb/ctbConfig.js'), 'utf8');
+const ctbConfigCode = ctbConfigRaw
+  .replace(/import [\s\S]*?;\n/g, '')
+  .replace(/export /g, '');
+
+const ctbEngineRaw = fs.readFileSync(path.join(srcDir, 'ctb/ctbEngine.js'), 'utf8');
+const ctbEngineCode = ctbEngineRaw
+  .replace(/import [\s\S]*?;\n/g, '')
+  .replace(/export /g, '');
+
 // 3. Game Engine (Constructor & Setup)
 const gameJsPath = path.resolve(__dirname, '../game.js');
 const rawLines = fs.readFileSync(gameJsPath, 'utf8').split('\n');
@@ -66,6 +77,11 @@ ${mathCode}
 // ================= Units & Cards Database =================
 ${constCode}
 
+// ================= CTB 3v3 Tactics Modules =================
+${ctbConfigCode}
+
+${ctbEngineCode}
+
 ${enginePart1}
 
 ${p2pPart}
@@ -90,7 +106,7 @@ console.log('game.js compiled successfully (' + (Buffer.byteLength(fullOutput, '
 
 // Verify syntax
 try {
-  execSync(`node -c "${outPath}"`, { stdio: 'inherit' });
+  execSync(`"${process.execPath}" -c "${outPath}"`, { stdio: 'inherit' });
   console.log('Syntax check: PASS');
 } catch (e) {
   console.error('Syntax check: FAIL', e.message);
