@@ -1410,6 +1410,8 @@ class HexBastionGame {
     // UI Elements
     this.playerHpEl = document.getElementById('player-hp');
     this.enemyHpEl = document.getElementById('enemy-hp');
+    this.playerMaxHpEl = document.getElementById('player-max-hp');
+    this.enemyMaxHpEl = document.getElementById('enemy-max-hp');
     this.playerHpBar = document.getElementById('player-hp-bar');
     this.enemyHpBar = document.getElementById('enemy-hp-bar');
     this.playerUnitCountEl = document.getElementById('player-unit-count');
@@ -5773,6 +5775,8 @@ class HexBastionGame {
 
     this.playerHpEl.textContent = this.playerHp;
     this.enemyHpEl.textContent = this.enemyHp;
+    if (this.playerMaxHpEl) this.playerMaxHpEl.textContent = this.maxHp;
+    if (this.enemyMaxHpEl) this.enemyMaxHpEl.textContent = this.maxHp;
     this.playerHpBar.style.width = '100%';
     this.enemyHpBar.style.width = '100%';
 
@@ -5892,6 +5896,8 @@ class HexBastionGame {
     this.enemyHp = this.ctbEngine.cores.enemy.hp;
     this.playerHpEl.textContent = this.playerHp;
     this.enemyHpEl.textContent = this.enemyHp;
+    if (this.playerMaxHpEl) this.playerMaxHpEl.textContent = this.maxHp;
+    if (this.enemyMaxHpEl) this.enemyMaxHpEl.textContent = this.maxHp;
     this.playerHpBar.style.width = `${Math.max(0, (this.playerHp / this.maxHp) * 100)}%`;
     this.enemyHpBar.style.width = `${Math.max(0, (this.enemyHp / this.maxHp) * 100)}%`;
     const allyCount = this.ctbEngine.units.filter(u => u.alive && u.team === 'ally').length;
