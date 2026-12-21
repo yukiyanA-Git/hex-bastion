@@ -258,11 +258,11 @@ export const UNIT_VISUAL_CONFIG = {
     }
   },
   label: {
-    offsetX: 0.42,
-    offsetY: 0.08,
-    offsetZ: 1.05,
-    maxWorldZ: 5.5, // Clamp bottom-row labels inside arena bounds
-    scale: [1.65, 0.54, 1.0]
+    offsetX: 0.0,
+    offsetY: 0.02,
+    offsetZ: 1.32,
+    maxWorldZ: 8.4, // Bottom row r=3 is z=5.85, Core r=4 is z=7.80; keeps label below feet & inside arena
+    scale: [1.85, 0.6, 1.0]
   },
   units: {
     ARROW: {
