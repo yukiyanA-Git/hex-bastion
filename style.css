@@ -2169,16 +2169,21 @@ body {
     gap: 6px;
     flex-wrap: wrap;
   }
+  .unit-inspector-bar.active-selection {
+    border-color: #facc15;
+    box-shadow: 0 0 10px rgba(250, 204, 21, 0.3);
+  }
   .inspector-content {
     min-width: 0;
     flex: 1;
   }
   .inspector-title-row {
-    gap: 4px;
+    gap: 6px;
     flex-wrap: nowrap;
   }
   .inspector-name {
-    font-size: 0.82rem;
+    font-size: 0.96rem;
+    font-weight: 800;
     white-space: nowrap;
   }
   .inspector-role-tag, .inspector-desc, .inspector-controls-hint {
@@ -2189,8 +2194,9 @@ body {
     flex-wrap: wrap;
   }
   .inspector-stat-pill {
-    font-size: 0.66rem;
-    padding: 1px 5px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 2px 6px;
     white-space: nowrap;
   }
   .bottom-hud-panels {
