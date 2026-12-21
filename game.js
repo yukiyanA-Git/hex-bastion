@@ -517,28 +517,28 @@ const BUFF_CARDS_DB = [
 const UNIT_VISUAL_CONFIG = {
   teamPalettes: {
     ally: {
-      armorDark: 0x101c2e,   // Deep slate-cyan shadow
-      armorMid: 0x1a304a,    // Mid cyan-steel body (equal luminance to enemy)
-      armorLight: 0x26486b,  // Upper highlight armor plate
+      armorDark: 0x0b1626,   // Deep slate-cyan shadow
+      armorMid: 0x13263e,    // Mid cyan-steel body (matte, no white blow-out)
+      armorLight: 0x1c3859,  // Top armor plate (kept rich dark-mid cyan)
       rimColor: 0x38bdf8,    // Brighter contour edge line
       seamGlow: 0x00e5ff,    // Emissive team seam / visor / ring
-      emissiveTint: 0x082f49 // Subtle dark-cyan tint (no white blow-out)
+      emissiveTint: 0x062033 // Subtle dark-cyan tint
     },
     enemy: {
-      armorDark: 0x211124,   // Deep slate-magenta shadow
-      armorMid: 0x361a38,    // Mid magenta-steel body
-      armorLight: 0x4f264f,  // Upper highlight armor plate
+      armorDark: 0x1f0f22,   // Deep slate-magenta shadow
+      armorMid: 0x341836,    // Mid magenta-steel body
+      armorLight: 0x4b234b,  // Upper highlight armor plate
       rimColor: 0xfb7185,    // Brighter contour edge line
       seamGlow: 0xff3366,    // Emissive team seam / visor / ring
-      emissiveTint: 0x3b0a20 // Subtle dark-magenta tint
+      emissiveTint: 0x33081c // Subtle dark-magenta tint
     }
   },
   label: {
     offsetX: 0.0,
     offsetY: 0.02,
-    offsetZ: 1.32,
-    maxWorldZ: 8.4, // Bottom row r=3 is z=5.85, Core r=4 is z=7.80; keeps label below feet & inside arena
-    scale: [1.85, 0.6, 1.0]
+    offsetZ: 1.25,
+    maxWorldZ: 7.45, // Keeps bottom-row and r=4 labels cleanly inside viewport
+    scale: [1.58, 0.52, 1.0]
   },
   units: {
     ARROW: {
@@ -1817,11 +1817,11 @@ class HexBastionGame {
       this.camera = new THREE.PerspectiveCamera(40, width / height, 0.5, 120);
       this.updateCameraPosition();
 
-      // Balanced Lighting Setup (Prevents cyan white blow-out on ally half)
-      const ambientLight = new THREE.AmbientLight(0x0f172a, 2.0);
+      // Balanced Lighting Setup (Prevents cyan top-face wash-out on ally half)
+      const ambientLight = new THREE.AmbientLight(0x0f172a, 1.8);
       this.scene.add(ambientLight);
 
-      const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
       dirLight.position.set(15, 30, 20);
       dirLight.castShadow = true;
       dirLight.shadow.mapSize.width = 1024;
@@ -1829,12 +1829,12 @@ class HexBastionGame {
       this.scene.add(dirLight);
 
       // Balanced Cyan PointLight for Player half (Bottom, +Z)
-      const blueLight = new THREE.PointLight(0x00b8d4, 1.7, 36);
+      const blueLight = new THREE.PointLight(0x00b8d4, 1.15, 34);
       blueLight.position.set(0, 8, 10);
       this.scene.add(blueLight);
 
       // Balanced Magenta PointLight for Enemy half (Top, -Z)
-      const redLight = new THREE.PointLight(0xff3366, 1.9, 36);
+      const redLight = new THREE.PointLight(0xff3366, 1.75, 34);
       redLight.position.set(0, 8, -10);
       this.scene.add(redLight);
 
@@ -2037,6 +2037,7 @@ class HexBastionGame {
       this.inspectStatRecast.style.color = '#94a3b8';
     }
   }
+
 
 
 
@@ -2661,6 +2662,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -2952,6 +2954,7 @@ class HexBastionGame {
     }
     return true;
   }
+
 
 
 
@@ -3283,27 +3286,27 @@ class HexBastionGame {
     const teamColor = pal.emissiveTint;
     const glowColor = pal.seamGlow;
 
-    // 3-step equal-luminance armor shading (prevents cyan white blow-out, preserves crisp facets)
+    // 3-step matte-satin armor shading (prevents top-face specular white blow-out)
     const armorDarkMat = new THREE.MeshStandardMaterial({
       color: pal.armorDark,
       emissive: pal.emissiveTint,
-      emissiveIntensity: 0.15,
-      metalness: 0.45,
-      roughness: 0.58
+      emissiveIntensity: 0.08,
+      metalness: 0.25,
+      roughness: 0.82
     });
     const armorMidMat = new THREE.MeshStandardMaterial({
       color: pal.armorMid,
       emissive: pal.emissiveTint,
-      emissiveIntensity: 0.18,
-      metalness: 0.45,
-      roughness: 0.52
+      emissiveIntensity: 0.1,
+      metalness: 0.25,
+      roughness: 0.76
     });
     const armorLightMat = new THREE.MeshStandardMaterial({
       color: pal.armorLight,
       emissive: pal.emissiveTint,
-      emissiveIntensity: 0.2,
-      metalness: 0.4,
-      roughness: 0.45
+      emissiveIntensity: 0.12,
+      metalness: 0.22,
+      roughness: 0.72
     });
     const baseMat = armorDarkMat;
 
@@ -3376,45 +3379,62 @@ class HexBastionGame {
     group.userData.cooldownCtx = cdCtx;
     group.userData.cooldownTexture = cdTexture;
 
-    // Unmistakable Direction Markers:
-    // (A) Protruding Front Prow Arrow (-Z) outside the ring so it's visible even when facing away
+    // Unmistakable High-Contrast Direction Markers:
+    // (A) Large Protruding Front Prow Arrow (-Z) with dark backing for crisp contrast
     const arrowShape = new THREE.Shape();
-    arrowShape.moveTo(0, 1.32);
-    arrowShape.lineTo(-0.48, 0.45);
-    arrowShape.lineTo(-0.16, 0.45);
-    arrowShape.lineTo(-0.16, -0.15);
-    arrowShape.lineTo(0.16, -0.15);
-    arrowShape.lineTo(0.16, 0.45);
-    arrowShape.lineTo(0.48, 0.45);
+    arrowShape.moveTo(0, 1.58);
+    arrowShape.lineTo(-0.62, 0.52);
+    arrowShape.lineTo(-0.22, 0.52);
+    arrowShape.lineTo(-0.22, -0.18);
+    arrowShape.lineTo(0.22, -0.18);
+    arrowShape.lineTo(0.22, 0.52);
+    arrowShape.lineTo(0.62, 0.52);
     arrowShape.closePath();
     const arrowGeom = new THREE.ShapeGeometry(arrowShape);
     arrowGeom.rotateX(-Math.PI / 2);
-    const arrowMat = new THREE.MeshBasicMaterial({ color: glowColor, side: THREE.DoubleSide, transparent: true, opacity: 0.96 });
+
+    const arrowBackMat = new THREE.MeshBasicMaterial({ color: 0x020617, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+    const dirArrowBack = new THREE.Mesh(arrowGeom, arrowBackMat);
+    dirArrowBack.scale.set(1.16, 1, 1.12);
+    dirArrowBack.position.set(0, 0.08, -0.48);
+    group.add(dirArrowBack);
+
+    const arrowMat = new THREE.MeshBasicMaterial({ color: glowColor, side: THREE.DoubleSide, transparent: true, opacity: 0.98 });
     const dirArrowMesh = new THREE.Mesh(arrowGeom, arrowMat);
-    dirArrowMesh.position.set(0, 0.085, -0.45);
+    dirArrowMesh.position.set(0, 0.09, -0.48);
     group.add(dirArrowMesh);
 
     const innerArrowGeom = new THREE.ShapeGeometry(arrowShape);
     innerArrowGeom.rotateX(-Math.PI / 2);
-    const innerArrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+    const innerArrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
     const dirArrowInner = new THREE.Mesh(innerArrowGeom, innerArrowMat);
-    dirArrowInner.scale.set(0.55, 1, 0.65);
-    dirArrowInner.position.set(0, 0.095, -0.5);
+    dirArrowInner.scale.set(0.56, 1, 0.65);
+    dirArrowInner.position.set(0, 0.1, -0.52);
     group.add(dirArrowInner);
 
-    // (B) Twin Side Flank Chevrons on Left/Right edges of the base ring (always visible on ally units facing North!)
+    // (B) Large Twin Side Flank Chevrons on Left/Right edges of base ring (always visible on ally units facing North!)
     const flankShape = new THREE.Shape();
-    flankShape.moveTo(0, 0.42);
-    flankShape.lineTo(-0.18, -0.12);
-    flankShape.lineTo(0, 0.02);
-    flankShape.lineTo(0.18, -0.12);
+    flankShape.moveTo(0, 0.66);
+    flankShape.lineTo(-0.3, -0.18);
+    flankShape.lineTo(0, 0.04);
+    flankShape.lineTo(0.3, -0.18);
     flankShape.closePath();
     const flankGeom = new THREE.ShapeGeometry(flankShape);
     flankGeom.rotateX(-Math.PI / 2);
-    [-0.95, 0.95].forEach(xSide => {
-      const fMesh = new THREE.Mesh(flankGeom, innerArrowMat);
-      fMesh.position.set(xSide, 0.1, -0.15);
+    [-1.02, 1.02].forEach(xSide => {
+      const fBack = new THREE.Mesh(flankGeom, arrowBackMat);
+      fBack.scale.set(1.18, 1, 1.18);
+      fBack.position.set(xSide, 0.095, -0.18);
+      group.add(fBack);
+
+      const fMesh = new THREE.Mesh(flankGeom, arrowMat);
+      fMesh.position.set(xSide, 0.105, -0.18);
       group.add(fMesh);
+
+      const fCore = new THREE.Mesh(flankGeom, innerArrowMat);
+      fCore.scale.set(0.55, 1, 0.55);
+      fCore.position.set(xSide, 0.115, -0.16);
+      group.add(fCore);
     });
 
     // (C) Distinct Rear Stabilizer Fin (+Z) so front vs back is never confused
@@ -3836,16 +3856,25 @@ class HexBastionGame {
       const isStealth = (isEnemy && this.enemyStealthTimer > 0) || (!isEnemy && this.stealthTimer > 0);
       group.visible = !isStealth;
 
-      // Position decoupled Name Label at front-bottom-right offset (never covers unit silhouette, clamped inside arena)
+      // Position decoupled Name Label: avoid vertical-adjacent unit collisions and bottom-edge clipping
       if (group.userData.badgeObj && group.userData.badgeObj.sprite) {
         const sp = group.userData.badgeObj.sprite;
         const lbl = UNIT_VISUAL_CONFIG.label;
         sp.visible = !isStealth && (this.showUnitLabels !== false);
-        sp.position.set(
-          group.position.x + lbl.offsetX,
-          targetBaseY + lbl.offsetY,
-          Math.min(group.position.z + lbl.offsetZ, lbl.maxWorldZ)
-        );
+
+        // Check if another unit sits directly below (r+1 or q-1,r+1) or unit is near bottom edge
+        const hasUnitBelow = this.units.has(`${unit.q},${unit.r + 1}`) || this.units.has(`${unit.q - 1},${unit.r + 1}`);
+        const isBottomEdge = (unit.r >= 4);
+        let lx = group.position.x + lbl.offsetX;
+        let lz = group.position.z + lbl.offsetZ;
+
+        if (hasUnitBelow || isBottomEdge) {
+          lx = group.position.x + (unit.q >= 0 ? 1.25 : -1.25);
+          lz = Math.min(group.position.z + 0.55, lbl.maxWorldZ);
+        } else {
+          lz = Math.min(lz, lbl.maxWorldZ);
+        }
+        sp.position.set(lx, targetBaseY + lbl.offsetY, lz);
       }
     });
 
@@ -4004,6 +4033,7 @@ class HexBastionGame {
       }
     }
   }
+
 
 
 
@@ -4734,6 +4764,7 @@ class HexBastionGame {
 
 
 
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -4806,6 +4837,7 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
 
 
 
@@ -5154,6 +5186,7 @@ class HexBastionGame {
       }
     }, 850);
   }
+
 
 
 
@@ -5604,6 +5637,7 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
 
 
 
@@ -6584,6 +6618,7 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
 
 
 

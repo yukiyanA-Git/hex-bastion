@@ -241,28 +241,28 @@ export const BUFF_CARDS_DB = [
 export const UNIT_VISUAL_CONFIG = {
   teamPalettes: {
     ally: {
-      armorDark: 0x101c2e,   // Deep slate-cyan shadow
-      armorMid: 0x1a304a,    // Mid cyan-steel body (equal luminance to enemy)
-      armorLight: 0x26486b,  // Upper highlight armor plate
+      armorDark: 0x0b1626,   // Deep slate-cyan shadow
+      armorMid: 0x13263e,    // Mid cyan-steel body (matte, no white blow-out)
+      armorLight: 0x1c3859,  // Top armor plate (kept rich dark-mid cyan)
       rimColor: 0x38bdf8,    // Brighter contour edge line
       seamGlow: 0x00e5ff,    // Emissive team seam / visor / ring
-      emissiveTint: 0x082f49 // Subtle dark-cyan tint (no white blow-out)
+      emissiveTint: 0x062033 // Subtle dark-cyan tint
     },
     enemy: {
-      armorDark: 0x211124,   // Deep slate-magenta shadow
-      armorMid: 0x361a38,    // Mid magenta-steel body
-      armorLight: 0x4f264f,  // Upper highlight armor plate
+      armorDark: 0x1f0f22,   // Deep slate-magenta shadow
+      armorMid: 0x341836,    // Mid magenta-steel body
+      armorLight: 0x4b234b,  // Upper highlight armor plate
       rimColor: 0xfb7185,    // Brighter contour edge line
       seamGlow: 0xff3366,    // Emissive team seam / visor / ring
-      emissiveTint: 0x3b0a20 // Subtle dark-magenta tint
+      emissiveTint: 0x33081c // Subtle dark-magenta tint
     }
   },
   label: {
     offsetX: 0.0,
     offsetY: 0.02,
-    offsetZ: 1.32,
-    maxWorldZ: 8.4, // Bottom row r=3 is z=5.85, Core r=4 is z=7.80; keeps label below feet & inside arena
-    scale: [1.85, 0.6, 1.0]
+    offsetZ: 1.25,
+    maxWorldZ: 7.45, // Keeps bottom-row and r=4 labels cleanly inside viewport
+    scale: [1.58, 0.52, 1.0]
   },
   units: {
     ARROW: {
