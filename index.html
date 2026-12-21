@@ -48,7 +48,7 @@
         <div class="timer-title">TIME</div>
         <div id="game-timer">05:00</div>
         <div class="mode-badges">
-          <span id="badge-mode" class="badge-tag">BLITZ</span>
+          <span id="badge-mode" class="badge-tag">CTB 3v3</span>
           <span id="badge-pvp" class="badge-tag">VS CPU</span>
         </div>
       </div>
@@ -77,7 +77,14 @@
       <div id="combat-banner" class="hidden">REVERSAL!</div>
       <div id="card-alert-banner" class="hidden">相手が【ステルス】を発動！</div>
 
-      <!-- CTB Turn Order Timeline (Shown in CTB 3v3 Mode) -->
+      <!-- Camera Zoom & Fit Controls (Helpful for wider 5v5 / 8v8 boards) -->
+      <div class="arena-cam-controls" aria-label="カメラ操作">
+        <button id="cam-zoom-in-btn" class="arena-cam-btn" title="拡大">＋</button>
+        <button id="cam-zoom-out-btn" class="arena-cam-btn" title="縮小">－</button>
+        <button id="cam-fit-btn" class="arena-cam-btn" title="全体表示にリセット">⌖ 全体</button>
+      </div>
+
+      <!-- CTB Turn Order Timeline (Shown in all CTB Modes) -->
       <aside id="ctb-timeline-panel" class="ctb-timeline-panel hidden">
         <div class="ctb-timeline-header">
           <span>⏱️ CTB 行動順</span>
@@ -216,19 +223,19 @@
 
       <!-- CPU Settings Subpanel -->
       <div id="setup-cpu-panel" class="setup-subpanel">
-        <div class="setup-label">▼ 戦闘規模を選択</div>
+        <div class="setup-label">▼ 戦闘規模を選択（全モード CTB ターン制）</div>
         <div class="scale-buttons-row">
-          <button id="cpu-scale-ctb" class="scale-btn" data-scale="CTB_3V3">
-            <span class="scale-title">⏱️ 3対3 (CTBターン制)</span>
-            <span class="scale-desc">FF10式行動順 / ギミック戦略</span>
+          <button id="cpu-scale-ctb" class="scale-btn active" data-scale="CTB_3V3">
+            <span class="scale-title">⏱️ 3対3 (CTB)</span>
+            <span class="scale-desc">7×9盤面 / スマホ最適</span>
           </button>
-          <button id="cpu-scale-5" class="scale-btn active">
-            <span class="scale-title">⚡ 5対5 (BLITZ)</span>
-            <span class="scale-desc">標準リキャ / 5分戦</span>
+          <button id="cpu-scale-5" class="scale-btn" data-scale="CTB_5V5">
+            <span class="scale-title">⏱️ 5対5 (CTB)</span>
+            <span class="scale-desc">9×11広域 / 全6種混成</span>
           </button>
-          <button id="cpu-scale-8" class="scale-btn">
-            <span class="scale-title">🧠 8対8 (TACTICAL)</span>
-            <span class="scale-desc">2倍リキャ / 時間無制限</span>
+          <button id="cpu-scale-8" class="scale-btn" data-scale="CTB_8V8">
+            <span class="scale-title">⏱️ 8対8 (CTB)</span>
+            <span class="scale-desc">11×13大要塞 / 全駒総力戦</span>
           </button>
         </div>
         <div class="setup-label" style="margin-top: 14px;">▼ CPU思考難易度（リキャスト間隔）</div>
@@ -247,7 +254,7 @@
           </button>
         </div>
 
-        <button id="cpu-start-btn" class="primary-btn setup-engage-btn">作戦立案・ドラフトへ進む ➔</button>
+        <button id="cpu-start-btn" class="primary-btn setup-engage-btn">⏱️ CTBバトル出撃 ➔</button>
       </div>
 
       <!-- PVP Settings Subpanel -->
@@ -260,24 +267,26 @@
 
         <!-- PVP Host View -->
         <div id="pvp-host-view">
-          <div class="setup-label">▼ ドラフト制限時間（設けるかどうか）</div>
-          <div class="pvp-timer-row">
-            <button id="pvp-timer-0" class="scale-btn" data-time="0">
-              <span class="scale-title">設けない</span>
-              <span class="scale-desc">時間無制限</span>
+          <div class="setup-label">▼ 対戦規模（全モード CTB ターン制）</div>
+          <div class="scale-buttons-row" style="margin-bottom: 10px;">
+            <button id="pvp-host-scale-3" class="scale-btn active" data-scale="CTB_3V3">
+              <span class="scale-title">⏱️ 3対3 (CTB)</span>
+              <span class="scale-desc">7×9盤面</span>
             </button>
-            <button id="pvp-timer-20" class="scale-btn active" data-time="20">
-              <span class="scale-title">⏱️ 20秒</span>
-              <span class="scale-desc">標準ドラフト</span>
+            <button id="pvp-host-scale-5" class="scale-btn" data-scale="CTB_5V5">
+              <span class="scale-title">⏱️ 5対5 (CTB)</span>
+              <span class="scale-desc">9×11広域</span>
             </button>
-            <button id="pvp-timer-40" class="scale-btn" data-time="40">
-              <span class="scale-title">⏱️ 40秒</span>
-              <span class="scale-desc">ゆったり</span>
+            <button id="pvp-host-scale-8" class="scale-btn" data-scale="CTB_8V8">
+              <span class="scale-title">⏱️ 8対8 (CTB)</span>
+              <span class="scale-desc">11×13大要塞</span>
             </button>
-            <button id="pvp-timer-60" class="scale-btn" data-time="60">
-              <span class="scale-title">⏱️ 60秒</span>
-              <span class="scale-desc">じっくり長考</span>
-            </button>
+          </div>
+          <div class="pvp-timer-row hidden" aria-hidden="true">
+            <button id="pvp-timer-0" class="scale-btn" data-time="0">設けない</button>
+            <button id="pvp-timer-20" class="scale-btn active" data-time="20">20秒</button>
+            <button id="pvp-timer-40" class="scale-btn" data-time="40">40秒</button>
+            <button id="pvp-timer-60" class="scale-btn" data-time="60">60秒</button>
           </div>
 
           <div class="host-action-area">
@@ -304,16 +313,20 @@
 
         <!-- PVP Random Matchmaking View -->
         <div id="pvp-random-view" class="hidden">
-          <p class="guest-instruction">合言葉不要！同じルールで待機中の相手と自動で即座に対戦します。<br>※ドラフト時間は60秒固定（両者準備完了で即座に開始）</p>
-          <div class="setup-label">▼ 対戦規模を選択</div>
+          <p class="guest-instruction">合言葉不要！同じルールで待機中の相手と自動で即座に対戦します。</p>
+          <div class="setup-label">▼ 対戦規模を選択（CTBターン制）</div>
           <div class="scale-buttons-row">
-            <button id="random-scale-5" class="scale-btn active" data-scale="BLITZ">
-              <span class="scale-title">⚡ 5対5 (BLITZ)</span>
-              <span class="scale-desc">標準規模 / 5分戦</span>
+            <button id="random-scale-3" class="scale-btn active" data-scale="CTB_3V3">
+              <span class="scale-title">⏱️ 3対3 (CTB)</span>
+              <span class="scale-desc">7×9盤面</span>
             </button>
-            <button id="random-scale-8" class="scale-btn" data-scale="TACTICAL">
-              <span class="scale-title">🧠 8対8 (TACTICAL)</span>
-              <span class="scale-desc">2倍広域 / 時間無制限</span>
+            <button id="random-scale-5" class="scale-btn" data-scale="CTB_5V5">
+              <span class="scale-title">⏱️ 5対5 (CTB)</span>
+              <span class="scale-desc">9×11広域</span>
+            </button>
+            <button id="random-scale-8" class="scale-btn" data-scale="CTB_8V8">
+              <span class="scale-title">⏱️ 8対8 (CTB)</span>
+              <span class="scale-desc">11×13大要塞</span>
             </button>
           </div>
 

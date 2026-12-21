@@ -560,22 +560,22 @@ const UNIT_VISUAL_CONFIG = {
       rimIntensity: 0.95
     },
     SPREAD: {
-      silhouette: 'ARTILLERY_TURRET',
-      headHeight: 1.65,
-      scale: 1.0,
-      rimIntensity: 0.9
+      silhouette: 'TRI_BARREL_FAN_ARTILLERY',
+      headHeight: 1.58,
+      scale: 1.08,
+      rimIntensity: 0.95
     },
     REFLECTOR: {
-      silhouette: 'MIRROR_PRISM',
-      headHeight: 1.7,
-      scale: 1.0,
-      rimIntensity: 0.9
+      silhouette: 'V_PRISM_MIRROR_BULWARK',
+      headHeight: 1.72,
+      scale: 1.08,
+      rimIntensity: 0.95
     },
     DISRUPTOR: {
-      silhouette: 'GYRO_SPHERE',
-      headHeight: 1.8,
-      scale: 1.0,
-      rimIntensity: 0.9
+      silhouette: 'GYRO_PULSE_PYLON',
+      headHeight: 1.88,
+      scale: 1.08,
+      rimIntensity: 0.95
     }
   }
 };
@@ -683,6 +683,68 @@ const CTB_UNIT_CONFIGS = {
     coreGuard: true, // Adjacent to own Core reduces Core damage by 35%
     frontArmor: 0.25, // 25% damage reduction when hit from the front
     desc: '高耐久の盾役。正面被ダメ25%軽減＆自軍コア隣接時にコア被ダメ35%軽減（守護）を発動。'
+  },
+  spread: {
+    id: 'spread',
+    legacyType: 'SPREAD',
+    nameJa: 'スプレッド',
+    emoji: '💥',
+    roleJa: '扇状制圧',
+    maxHp: 80,
+    atk: 18,
+    speed: 12,
+    moveRange: 2,
+    attackRange: 2,
+    attackCost: 105,
+    attackLabelJa: '扇状砲',
+    attackWeightLabel: '中',
+    piercing: false,
+    aoeCone: true, // Hits all enemies inside the forward cone simultaneously
+    arcMode: 'CONE',
+    coreGuard: false,
+    frontArmor: 0,
+    desc: '近〜中距離の扇状制圧砲。射程2の前方扇状にいる敵をまとめて同時攻撃する。'
+  },
+  reflector: {
+    id: 'reflector',
+    legacyType: 'REFLECTOR',
+    nameJa: 'リフレクター',
+    emoji: '🪞',
+    roleJa: '反射装甲',
+    maxHp: 90,
+    atk: 14,
+    speed: 13,
+    moveRange: 2,
+    attackRange: 2,
+    attackCost: 95,
+    attackLabelJa: '反射光',
+    attackWeightLabel: '軽',
+    piercing: false,
+    arcMode: 'CONE',
+    coreGuard: false,
+    frontArmor: 0.35, // 35% front prism armor
+    desc: 'プリズム装甲の遊撃盾。正面からの被ダメを35%軽減しつつ素早く前線を支える。'
+  },
+  disruptor: {
+    id: 'disruptor',
+    legacyType: 'DISRUPTOR',
+    nameJa: 'ディスラプター',
+    emoji: '🌀',
+    roleJa: '遅延妨害',
+    maxHp: 65,
+    atk: 15,
+    speed: 14,
+    moveRange: 2,
+    attackRange: 3,
+    attackCost: 100,
+    attackLabelJa: '遅延波',
+    attackWeightLabel: '中',
+    piercing: false,
+    ctDelayOnHit: 25, // Delays victim's next CTB turn by +25
+    arcMode: 'CONE',
+    coreGuard: false,
+    frontArmor: 0,
+    desc: '妨害パルス砲。攻撃を当てた敵の次回行動CTを+25遅延させ、行動順を崩す。'
   }
 };
 
@@ -751,6 +813,104 @@ const CTB_STAGES = {
       { kind: 'ironclad', q: 0, r: -3, dir: 3 },
       { kind: 'railgun', q: -2, r: -3, dir: 3 }
     ]
+  },
+  ARENA_5V5: {
+    id: 'ARENA_5V5',
+    nameJa: '防衛線アリーナ (5v5)',
+    qBound: 4,
+    rBound: 5,
+    coreHp: 180,
+    allyCore: { q: 0, r: 5 },
+    enemyCore: { q: 0, r: -5 },
+    // 9x11 = 99 hexes (q in [-4..4], r in [-5..5])
+    highGrounds: [
+      { q: 0, r: 0 },
+      { q: -2, r: 0 },
+      { q: 2, r: 0 },
+      { q: -1, r: 2 },
+      { q: 1, r: -2 }
+    ],
+    boostPads: [
+      { q: -3, r: 1 },
+      { q: 3, r: -1 },
+      { q: -3, r: -1 },
+      { q: 3, r: 1 }
+    ],
+    obstacles: [
+      { q: -1, r: 1 },
+      { q: 1, r: -1 },
+      { q: -2, r: -2 },
+      { q: 2, r: 2 }
+    ],
+    allySpawns: [
+      { kind: 'spread', q: -2, r: 3, dir: 0 },
+      { kind: 'ironclad', q: 0, r: 3, dir: 0 },
+      { kind: 'arrow', q: 2, r: 3, dir: 0 },
+      { kind: 'railgun', q: -1, r: 4, dir: 0 },
+      { kind: 'disruptor', q: 1, r: 4, dir: 0 }
+    ],
+    enemySpawns: [
+      { kind: 'spread', q: 2, r: -3, dir: 3 },
+      { kind: 'ironclad', q: 0, r: -3, dir: 3 },
+      { kind: 'arrow', q: -2, r: -3, dir: 3 },
+      { kind: 'railgun', q: 1, r: -4, dir: 3 },
+      { kind: 'disruptor', q: -1, r: -4, dir: 3 }
+    ]
+  },
+  GRAND_8V8: {
+    id: 'GRAND_8V8',
+    nameJa: '大要塞戦線 (8v8)',
+    qBound: 5,
+    rBound: 6,
+    coreHp: 240,
+    allyCore: { q: 0, r: 6 },
+    enemyCore: { q: 0, r: -6 },
+    // 11x13 = 143 hexes (q in [-5..5], r in [-6..6])
+    highGrounds: [
+      { q: 0, r: 0 },
+      { q: -2, r: 0 },
+      { q: 2, r: 0 },
+      { q: -3, r: 2 },
+      { q: 3, r: -2 },
+      { q: 1, r: 2 },
+      { q: -1, r: -2 }
+    ],
+    boostPads: [
+      { q: -4, r: 1 },
+      { q: 4, r: -1 },
+      { q: -4, r: -1 },
+      { q: 4, r: 1 },
+      { q: -2, r: 3 },
+      { q: 2, r: -3 }
+    ],
+    obstacles: [
+      { q: -1, r: 1 },
+      { q: 1, r: -1 },
+      { q: -3, r: -1 },
+      { q: 3, r: 1 },
+      { q: 0, r: 3 },
+      { q: 0, r: -3 }
+    ],
+    allySpawns: [
+      { kind: 'spread', q: -3, r: 4, dir: 0 },
+      { kind: 'ironclad', q: -1, r: 4, dir: 0 },
+      { kind: 'ironclad', q: 1, r: 4, dir: 0 },
+      { kind: 'reflector', q: 3, r: 4, dir: 0 },
+      { kind: 'arrow', q: -4, r: 5, dir: 0 },
+      { kind: 'railgun', q: -2, r: 5, dir: 0 },
+      { kind: 'disruptor', q: 2, r: 5, dir: 0 },
+      { kind: 'arrow', q: 4, r: 5, dir: 0 }
+    ],
+    enemySpawns: [
+      { kind: 'spread', q: 3, r: -4, dir: 3 },
+      { kind: 'ironclad', q: 1, r: -4, dir: 3 },
+      { kind: 'ironclad', q: -1, r: -4, dir: 3 },
+      { kind: 'reflector', q: -3, r: -4, dir: 3 },
+      { kind: 'arrow', q: 4, r: -5, dir: 3 },
+      { kind: 'railgun', q: 2, r: -5, dir: 3 },
+      { kind: 'disruptor', q: -2, r: -5, dir: 3 },
+      { kind: 'arrow', q: -4, r: -5, dir: 3 }
+    ]
   }
 };
 
@@ -810,7 +970,10 @@ class CtbTacticsEngine {
     this.boostPadCooldowns = new Map();
   }
 
-  reset(grid, hexToWorldFn) {
+  reset(grid, hexToWorldFn, stageId = null) {
+    if (stageId && CTB_STAGES[stageId]) {
+      this.stage = CTB_STAGES[stageId];
+    }
     this.grid = grid;
     this.hexToWorldFn = hexToWorldFn;
     this.turnCount = 1;
@@ -858,13 +1021,20 @@ class CtbTacticsEngine {
       ...s.enemySpawns.map((sp, i) => spawn(`enemy_${sp.kind}_${i}`, 'enemy', sp, 2))
     ];
 
-    this.cards = CTB_CARDS_DB.map((c) => ({
-      ...c,
-      instanceId: `ctb_${c.id}`,
-      used: false
-    }));
+    this.cardsByTeam = {
+      ally: CTB_CARDS_DB.map((c) => ({ ...c, instanceId: `ctb_ally_${c.id}`, used: false })),
+      enemy: CTB_CARDS_DB.map((c) => ({ ...c, instanceId: `ctb_enemy_${c.id}`, used: false }))
+    };
+    this.cards = this.cardsByTeam.ally;
 
     this.advanceToNextTurn();
+  }
+
+  getCardsForTeam(team = 'ally') {
+    if (this.cardsByTeam && this.cardsByTeam[team]) {
+      return this.cardsByTeam[team];
+    }
+    return this.cards;
   }
 
   getUnit(id) {
@@ -1172,7 +1342,7 @@ class CtbTacticsEngine {
 
     const usedQuickStep = u.quickStepActive;
     if (usedQuickStep) {
-      const qsCard = this.cards.find((c) => c.id === 'quick_step' && !c.used);
+      const qsCard = this.getCardsForTeam(u.team).find((c) => c.id === 'quick_step' && !c.used);
       if (qsCard) qsCard.used = true;
     }
 
@@ -1226,7 +1396,7 @@ class CtbTacticsEngine {
     const baseDmg = this.getEffectiveAtk(u);
     const hg = this.isHighGround(u.q, u.r);
 
-    const hitHexes = cfg.piercing ? zone : [targetHex];
+    const hitHexes = (cfg.piercing || cfg.aoeCone) ? zone : [targetHex];
     const hits = [];
 
     for (const h of hitHexes) {
@@ -1275,6 +1445,10 @@ class CtbTacticsEngine {
         if (u.team === 'ally') this.totalDamageDealt += unitDmg;
         const killed = victim.hp <= 0;
         if (killed) victim.alive = false;
+        const ctDelayed = (!killed && cfg.ctDelayOnHit) ? cfg.ctDelayOnHit : 0;
+        if (ctDelayed > 0) {
+          victim.ct += ctDelayed;
+        }
         hits.push({
           targetType: 'unit',
           targetId: victim.id,
@@ -1282,16 +1456,17 @@ class CtbTacticsEngine {
           r: h.r,
           damage: unitDmg,
           killed,
-          highGroundBonus: hg
+          highGroundBonus: hg,
+          ctDelayed
         });
       }
     }
 
     if (hits.length === 0) return null;
 
-    const lastHex = cfg.piercing ? zone[zone.length - 1] : targetHex;
+    const lastHex = (cfg.piercing || cfg.aoeCone) ? zone[zone.length - 1] : targetHex;
     if (u.overdriveActive) {
-      const odCard = this.cards.find((c) => c.id === 'overdrive' && !c.used);
+      const odCard = this.getCardsForTeam(u.team).find((c) => c.id === 'overdrive' && !c.used);
       if (odCard) odCard.used = true;
     }
 
@@ -1311,9 +1486,9 @@ class CtbTacticsEngine {
     };
   }
 
-  cancelArmedCard() {
+  cancelArmedCard(team = 'ally') {
     const u = this.getActiveUnit();
-    if (!u || u.team !== 'ally') return null;
+    if (!u || u.team !== team) return null;
     if (u.quickStepActive) {
       u.quickStepActive = false;
       return 'quick_step';
@@ -1325,10 +1500,10 @@ class CtbTacticsEngine {
     return null;
   }
 
-  useCard(cardId) {
+  useCard(cardId, team = 'ally') {
     const u = this.getActiveUnit();
-    if (!u || u.team !== 'ally' || this.winner) return { ok: false };
-    const card = this.cards.find((c) => c.id === cardId && !c.used);
+    if (!u || u.team !== team || this.winner) return { ok: false };
+    const card = this.getCardsForTeam(team).find((c) => c.id === cardId && !c.used);
     if (!card) return { ok: false };
 
     if (cardId === 'hyper_boost') {
@@ -1336,7 +1511,7 @@ class CtbTacticsEngine {
       u.overdriveActive = false;
       card.used = true;
       for (const ally of this.units) {
-        if (!ally.alive || ally.team !== 'ally') continue;
+        if (!ally.alive || ally.team !== team) continue;
         if (ally.id !== u.id) {
           ally.speedBuffTurns = 2;
           ally.ct = Math.max(5, Math.round(ally.ct * 0.7));
@@ -1542,9 +1717,16 @@ class HexBastionGame {
     this.pvpTimer40 = document.getElementById('pvp-timer-40');
     this.pvpTimer60 = document.getElementById('pvp-timer-60');
 
-    // Random Matchmaking Elements
+    // Random Matchmaking & Host Scale Elements
+    this.pvpHostScale3 = document.getElementById('pvp-host-scale-3');
+    this.pvpHostScale5 = document.getElementById('pvp-host-scale-5');
+    this.pvpHostScale8 = document.getElementById('pvp-host-scale-8');
+    this.randomScale3 = document.getElementById('random-scale-3');
     this.randomScale5 = document.getElementById('random-scale-5');
     this.randomScale8 = document.getElementById('random-scale-8');
+    this.camZoomInBtn = document.getElementById('cam-zoom-in-btn');
+    this.camZoomOutBtn = document.getElementById('cam-zoom-out-btn');
+    this.camFitBtn = document.getElementById('cam-fit-btn');
     this.randomMatchBtn = document.getElementById('random-match-btn');
     this.randomMatchSearching = document.getElementById('random-match-searching');
     this.searchingStatusText = document.getElementById('searching-status-text');
@@ -1594,9 +1776,9 @@ class HexBastionGame {
     this.enemyRate = 100;
     this.playerRateEl.textContent = this.myRate;
 
-    // Config
-    this.gameMode = 'BLITZ'; // 'BLITZ' (5 units, fast) | 'TACTICAL' (8 units, slow, no timer)
-    this.randomMatchMode = 'BLITZ';
+    // Config (All modes unified on CTB turn-based system)
+    this.gameMode = 'CTB_3V3'; // 'CTB_3V3' | 'CTB_5V5' | 'CTB_8V8'
+    this.randomMatchMode = 'CTB_3V3';
     this.isRandomMatching = false;
     this.randomMatchTimeout = null;
     this.myDraftReady = false;
@@ -1873,15 +2055,45 @@ class HexBastionGame {
     this.camera.lookAt(this.cameraLookAt);
   }
 
+  isCtbMode() {
+    return true; // All modes (3v3, 5v5, 8v8, Online PvP) now use unified CTB
+  }
+
+  getCtbStageId() {
+    if (this.gameMode === 'CTB_5V5' || this.gameMode === 'BLITZ') return 'ARENA_5V5';
+    if (this.gameMode === 'CTB_8V8' || this.gameMode === 'TACTICAL') return 'GRAND_8V8';
+    return 'STANDARD_3V3';
+  }
+
+  getMyCtbTeam() {
+    return (this.isPvP && !this.isHost) ? 'enemy' : 'ally';
+  }
+
+  getEnemyCtbTeam() {
+    return this.getMyCtbTeam() === 'ally' ? 'enemy' : 'ally';
+  }
+
+  getDefaultCameraRadius(viewMode = this.cameraViewMode) {
+    const stageId = this.getCtbStageId();
+    if (viewMode === 'TOPDOWN') {
+      if (stageId === 'GRAND_8V8') return 32.5;
+      if (stageId === 'ARENA_5V5') return 27.5;
+      return 23.5;
+    }
+    if (stageId === 'GRAND_8V8') return 34.0;
+    if (stageId === 'ARENA_5V5') return 29.0;
+    return 25.0;
+  }
+
   toggleCameraView() {
     this.cameraViewMode = (this.cameraViewMode === 'TOPDOWN') ? 'ISO' : 'TOPDOWN';
     if (this.cameraViewMode === 'TOPDOWN') {
       this.cameraPhi = 0.05;
-      this.cameraRadius = (this.gameMode === 'TACTICAL') ? 28.0 : 23.5;
+      this.cameraRadius = this.getDefaultCameraRadius('TOPDOWN');
       this.showFloatingText("視点: 真上俯瞰 (2.5D)", { x: this.centerX, y: this.centerY - 100 }, '#38bdf8');
     } else {
       this.cameraPhi = Math.PI * 0.20; // ~54° elevated commanding angle, looking straight forward
-      this.cameraRadius = (this.gameMode === 'TACTICAL') ? 29.0 : 25.0;
+      this.cameraRadius = this.getDefaultCameraRadius('ISO');
       this.showFloatingText("視点: 正面3D", { x: this.centerX, y: this.centerY - 100 }, '#38bdf8');
     }
     this.updateCameraPosition();
@@ -2046,6 +2258,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Match Setup Modal & P2P Setup =================
   initSetupModal() {
     this.modeOptCpu.addEventListener('click', () => {
@@ -2066,34 +2279,24 @@ class HexBastionGame {
       this.isPvP = true;
     });
 
-    if (this.cpuScaleCtb) {
-      this.cpuScaleCtb.addEventListener('click', () => {
-        sounds.init();
-        this.gameMode = 'CTB_3V3';
-        this.cpuScaleCtb.classList.add('active');
-        this.cpuScale5.classList.remove('active');
-        this.cpuScale8.classList.remove('active');
-        this.cpuStartBtn.textContent = '3v3 CTBバトル出撃 ➔';
+    const selectCpuScale = (mode, activeBtn) => {
+      sounds.init();
+      this.gameMode = mode;
+      [this.cpuScaleCtb, this.cpuScale5, this.cpuScale8].forEach(b => {
+        if (b) b.classList.toggle('active', b === activeBtn);
       });
+      this.cpuStartBtn.textContent = '⏱️ CTBバトル出撃 ➔';
+    };
+
+    if (this.cpuScaleCtb) {
+      this.cpuScaleCtb.addEventListener('click', () => selectCpuScale('CTB_3V3', this.cpuScaleCtb));
     }
-
-    this.cpuScale5.addEventListener('click', () => {
-      sounds.init();
-      this.gameMode = 'BLITZ';
-      this.cpuScale5.classList.add('active');
-      if (this.cpuScaleCtb) this.cpuScaleCtb.classList.remove('active');
-      this.cpuScale8.classList.remove('active');
-      this.cpuStartBtn.textContent = '作戦立案・ドラフトへ進む ➔';
-    });
-
-    this.cpuScale8.addEventListener('click', () => {
-      sounds.init();
-      this.gameMode = 'TACTICAL';
-      this.cpuScale8.classList.add('active');
-      if (this.cpuScaleCtb) this.cpuScaleCtb.classList.remove('active');
-      this.cpuScale5.classList.remove('active');
-      this.cpuStartBtn.textContent = '作戦立案・ドラフトへ進む ➔';
-    });
+    if (this.cpuScale5) {
+      this.cpuScale5.addEventListener('click', () => selectCpuScale('CTB_5V5', this.cpuScale5));
+    }
+    if (this.cpuScale8) {
+      this.cpuScale8.addEventListener('click', () => selectCpuScale('CTB_8V8', this.cpuScale8));
+    }
 
     // CPU Difficulty Selector
     document.querySelectorAll('.diff-btn').forEach(btn => {
@@ -2109,15 +2312,15 @@ class HexBastionGame {
     this.cpuStartBtn.addEventListener('click', () => {
       sounds.init();
       this.isPvP = false;
+      this.isHost = true;
+      this.myTeam = 'blue';
+      this.enemyTeam = 'red';
+      this.isFlipped = false;
       this.badgePvp.textContent = `VS CPU (${this.cpuDifficulty})`;
       this.badgePvp.style.color = 'var(--player-blue)';
       this.startModal.classList.add('hidden');
       this.applyGameModeSettings();
-      if (this.gameMode === 'CTB_3V3') {
-        this.startNewGame(false);
-      } else {
-        this.startNewGame(true);
-      }
+      this.startNewGame(false);
     });
 
     this.pvpTabHost.addEventListener('click', () => {
@@ -2150,22 +2353,35 @@ class HexBastionGame {
       this.pvpGuestView.classList.add('hidden');
     });
 
-    // Random Matchmaking Scale Buttons
-    if (this.randomScale5 && this.randomScale8) {
-      this.randomScale5.addEventListener('click', () => {
+    // Host Scale Buttons (CTB 3v3 / 5v5 / 8v8)
+    const hostScaleBtns = [
+      { btn: this.pvpHostScale3, mode: 'CTB_3V3' },
+      { btn: this.pvpHostScale5, mode: 'CTB_5V5' },
+      { btn: this.pvpHostScale8, mode: 'CTB_8V8' }
+    ];
+    hostScaleBtns.forEach(({ btn, mode }) => {
+      if (!btn) return;
+      btn.addEventListener('click', () => {
         sounds.init();
-        this.randomMatchMode = 'BLITZ';
-        this.randomScale5.classList.add('active');
-        this.randomScale8.classList.remove('active');
+        this.gameMode = mode;
+        hostScaleBtns.forEach(item => item.btn?.classList.toggle('active', item.btn === btn));
       });
+    });
 
-      this.randomScale8.addEventListener('click', () => {
+    // Random Matchmaking Scale Buttons (CTB 3v3 / 5v5 / 8v8)
+    const randomScaleBtns = [
+      { btn: this.randomScale3, mode: 'CTB_3V3' },
+      { btn: this.randomScale5, mode: 'CTB_5V5' },
+      { btn: this.randomScale8, mode: 'CTB_8V8' }
+    ];
+    randomScaleBtns.forEach(({ btn, mode }) => {
+      if (!btn) return;
+      btn.addEventListener('click', () => {
         sounds.init();
-        this.randomMatchMode = 'TACTICAL';
-        this.randomScale8.classList.add('active');
-        this.randomScale5.classList.remove('active');
+        this.randomMatchMode = mode;
+        randomScaleBtns.forEach(item => item.btn?.classList.toggle('active', item.btn === btn));
       });
-    }
+    });
 
     if (this.randomMatchBtn) {
       this.randomMatchBtn.addEventListener('click', () => {
@@ -2315,7 +2531,8 @@ class HexBastionGame {
       this.searchingStatusText.textContent = `対戦相手を検索中... (Slot ${currentSlot})`;
     }
     if (this.searchingSubText) {
-      this.searchingSubText.textContent = `${this.randomMatchMode === 'TACTICAL' ? '8vs8 (TACTICAL)' : '5vs5 (BLITZ)'} の待機プレイヤーを探しています`;
+      const label = this.randomMatchMode === 'CTB_8V8' ? '8vs8 (CTB)' : (this.randomMatchMode === 'CTB_5V5' ? '5vs5 (CTB)' : '3vs3 (CTB)');
+      this.searchingSubText.textContent = `${label} の待機プレイヤーを探しています`;
     }
 
     // Step 1: Probe slot as Guest using a temporary Peer
@@ -2481,7 +2698,7 @@ class HexBastionGame {
 
       if (this.isHost) {
         this.applyGameModeSettings();
-        this.startNewGame(true);
+        this.startNewGame(false);
 
         this.sendP2P({
           type: 'HANDSHAKE',
@@ -2517,17 +2734,13 @@ class HexBastionGame {
   }
 
   applyGameModeSettings() {
-    if (this.gameMode === 'CTB_3V3') {
-      this.badgeMode.textContent = 'CTB 3v3 (ターン制)';
-      this.initCanvas();
-      this.updateCameraPosition();
-      return;
-    }
-    this.badgeMode.textContent = (this.gameMode === 'TACTICAL') ? 'TACTICAL (8体/無制限)' : 'BLITZ (5体)';
-    this.briefingRuleBadge.textContent = (this.gameMode === 'TACTICAL') ? 'TACTICAL (8体対戦/時間無制限)' : 'BLITZ (5体対戦/5分戦)';
-    this.briefingSubText.textContent = (this.gameMode === 'TACTICAL')
-      ? '配給カードを確認し、初期配備する追加ユニット6体を選んでください（未選択時は自動ランダム配置）。'
-      : '配給カードを確認し、初期配備する追加ユニット3体を選んでください（未選択時は自動ランダム配置）。';
+    const stageId = this.getCtbStageId();
+    if (stageId === 'ARENA_5V5') this.badgeMode.textContent = 'CTB 5v5';
+    else if (stageId === 'GRAND_8V8') this.badgeMode.textContent = 'CTB 8v8';
+    else this.badgeMode.textContent = 'CTB 3v3';
+
+    this.cameraPanOffset.set(0, 0);
+    this.cameraRadius = this.getDefaultCameraRadius();
     this.initCanvas();
     this.updateCameraPosition();
   }
@@ -2551,7 +2764,7 @@ class HexBastionGame {
         if (data.mode) {
           this.gameMode = data.mode;
           this.applyGameModeSettings();
-          this.startNewGame(true);
+          this.startNewGame(false);
         }
         this.enemyRate = data.rate || 100;
         this.enemyCards = data.cards || [];
@@ -2610,6 +2823,9 @@ class HexBastionGame {
           this.destroyUnit(destUnit, false);
         }
         break;
+      case 'CTB_ACTION':
+        this.ctbApplyRemoteAction(data);
+        break;
     }
   }
 
@@ -2663,6 +2879,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -2670,8 +2887,10 @@ class HexBastionGame {
     this.selectedBoardUnitKey = null;
     this.validMoveHexes = [];
 
-    if (this.gameMode === 'CTB_3V3') {
-      const stage = this.ctbEngine ? this.ctbEngine.stage : CTB_STAGES.STANDARD_3V3;
+    if (this.isCtbMode()) {
+      const stageId = this.getCtbStageId();
+      const stage = CTB_STAGES[stageId] || (this.ctbEngine ? this.ctbEngine.stage : CTB_STAGES.STANDARD_3V3);
+      if (this.ctbEngine) this.ctbEngine.stage = stage;
       const qBound = stage.qBound || 3;
       const rBound = stage.rBound || 4;
       for (let q = -qBound; q <= qBound; q++) {
@@ -2954,6 +3173,7 @@ class HexBastionGame {
     }
     return true;
   }
+
 
 
 
@@ -3443,6 +3663,8 @@ class HexBastionGame {
     addPart(rearFin, true);
 
     let headHeight = visualPreset.headHeight || 1.9;
+    let gyroRing1 = null;
+    let gyroRing2 = null;
     const armorMat = armorMidMat;
 
     // 2. Unit-Specific Characterful Cyber Silhouettes (3-Shade Facets + Bright Rim + Head/Torso/Weapon)
@@ -3615,68 +3837,120 @@ class HexBastionGame {
         break;
       }
       case 'SPREAD': {
-        // 3-Barrel Heavy Artillery Turret (-30°, 0°, +30°)
-        headHeight = 1.65;
-        const bodyGeom = new THREE.CylinderGeometry(0.5, 0.55, 0.55, 6);
-        const bodyMesh = new THREE.Mesh(bodyGeom, baseMat);
-        bodyMesh.position.y = 0.4;
-        bodyMesh.castShadow = true;
-        group.add(bodyMesh);
+        // 3-Barrel Fan Artillery Turret (-28°, 0°, +28°) with 3-shade matte armor & rim edges
+        headHeight = 1.58;
+        const hullBase = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.66, 0.34, 6), armorDarkMat);
+        hullBase.position.y = 0.36;
+        addPart(hullBase, true);
 
-        [-0.52, 0, 0.52].forEach(ang => {
-          const bGeom = new THREE.CylinderGeometry(0.11, 0.11, 1.0, 6);
-          bGeom.rotateX(Math.PI / 2);
-          const bMesh = new THREE.Mesh(bGeom, glowMat);
+        const turretBody = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.42, 0.82), armorMidMat);
+        turretBody.position.set(0, 0.68, 0.06);
+        turretBody.castShadow = true;
+        addPart(turretBody, true);
+
+        const topHatch = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.2, 6), armorLightMat);
+        topHatch.position.set(0, 0.98, 0.12);
+        addPart(topHatch, true);
+
+        const sensorVisor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.16), glowMat);
+        sensorVisor.position.set(0, 0.96, -0.08);
+        group.add(sensorVisor);
+
+        // 3 Fan-Spread Armored Barrels + Glowing Muzzle Rings
+        [-0.48, 0, 0.48].forEach((ang, idx) => {
+          const barrelLen = idx === 1 ? 1.08 : 0.92;
+          const bGeom = new THREE.BoxGeometry(0.22, 0.2, barrelLen);
+          const bMesh = new THREE.Mesh(bGeom, idx === 1 ? armorLightMat : armorMidMat);
           bMesh.rotation.y = ang;
-          bMesh.position.set(Math.sin(ang) * 0.28, 0.52, -Math.cos(ang) * 0.55);
-          group.add(bMesh);
+          bMesh.position.set(Math.sin(ang) * 0.46, 0.68, -Math.cos(ang) * 0.48);
+          bMesh.castShadow = true;
+          addPart(bMesh, true);
+
+          const muzzleGeom = new THREE.CylinderGeometry(0.11, 0.11, 0.16, 6);
+          muzzleGeom.rotateX(Math.PI / 2);
+          const muzzle = new THREE.Mesh(muzzleGeom, glowMat);
+          muzzle.rotation.y = ang;
+          muzzle.position.set(Math.sin(ang) * 0.72, 0.68, -Math.cos(ang) * 0.88);
+          group.add(muzzle);
         });
         break;
       }
       case 'REFLECTOR': {
-        // 60-degree Angled Holographic Mirror Prism
-        headHeight = 1.7;
-        const baseBox = new THREE.CylinderGeometry(0.45, 0.5, 0.35, 6);
-        const bMesh = new THREE.Mesh(baseBox, baseMat);
-        bMesh.position.y = 0.3;
-        group.add(bMesh);
+        // V-Prism Mirror Bulwark with 3-shade matte armor, rim edges, and glowing prism core
+        headHeight = 1.72;
+        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.64, 0.28, 6), armorDarkMat);
+        plinth.position.y = 0.32;
+        addPart(plinth, true);
 
-        const mirrorGeom = new THREE.BoxGeometry(1.05, 0.9, 0.1);
-        mirrorGeom.rotateY(Math.PI / 6);
-        const mirrorMat = new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          emissive: glowColor,
-          emissiveIntensity: 0.95,
-          metalness: 0.98,
-          roughness: 0.02
+        const corePillar = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.96, 6), armorMidMat);
+        corePillar.position.set(0, 0.84, 0.14);
+        corePillar.castShadow = true;
+        addPart(corePillar, true);
+
+        // Central glowing prism crystal
+        const prismCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), glowMat);
+        prismCore.scale.set(0.9, 1.4, 0.9);
+        prismCore.position.set(0, 0.96, -0.06);
+        group.add(prismCore);
+
+        // Twin V-Angled Armored Mirror Wings
+        [-1, 1].forEach(side => {
+          const wingFrame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.04, 0.14), armorLightMat);
+          wingFrame.position.set(side * 0.44, 0.92, -0.18);
+          wingFrame.rotation.y = -side * 0.52;
+          wingFrame.castShadow = true;
+          addPart(wingFrame, true);
+
+          const mirrorStrip = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.82, 0.06), glowMat);
+          mirrorStrip.position.set(side * 0.42, 0.92, -0.23);
+          mirrorStrip.rotation.y = -side * 0.52;
+          group.add(mirrorStrip);
         });
-        const mirrorMesh = new THREE.Mesh(mirrorGeom, mirrorMat);
-        mirrorMesh.position.set(0, 0.75, 0);
-        mirrorMesh.castShadow = true;
-        group.add(mirrorMesh);
+
+        // Top Crown Bridge connecting the V-wings
+        const crown = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.16, 0.28), armorLightMat);
+        crown.position.set(0, 1.48, 0.02);
+        addPart(crown, true);
         break;
       }
       case 'DISRUPTOR': {
-        // Floating Plasma Sphere + Dual Counter-Rotating Gyro Cyber-Rings
-        headHeight = 1.8;
-        const coreSphGeom = new THREE.SphereGeometry(0.36, 16, 16);
-        const coreSph = new THREE.Mesh(coreSphGeom, glowMat);
-        coreSph.position.y = 0.8;
+        // Floating Octahedron Core + Dual Counter-Rotating Gyro Rings + Forward Emitter Prongs
+        headHeight = 1.88;
+        const pylonBase = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.54, 0.42, 6), armorDarkMat);
+        pylonBase.position.y = 0.38;
+        addPart(pylonBase, true);
+
+        const emitterStem = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.46, 6), armorMidMat);
+        emitterStem.position.set(0, 0.72, 0.08);
+        addPart(emitterStem, true);
+
+        // Forward Twin Disruption Prongs (-Z)
+        [-0.24, 0.24].forEach(xOff => {
+          const prong = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.76), armorLightMat);
+          prong.position.set(xOff, 0.62, -0.34);
+          addPart(prong, true);
+
+          const tip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.18), glowMat);
+          tip.position.set(xOff, 0.62, -0.74);
+          group.add(tip);
+        });
+
+        // Floating Core & Dual Gyro Rings
+        const coreSph = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), glowMat);
+        coreSph.position.y = 1.24;
         group.add(coreSph);
 
-        const ring1Geom = new THREE.TorusGeometry(0.62, 0.06, 8, 20);
-        const ring1 = new THREE.Mesh(ring1Geom, glowMat);
-        ring1.position.y = 0.8;
+        const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.055, 6, 18), glowMat);
+        ring1.position.y = 1.24;
         group.add(ring1);
 
-        const ring2Geom = new THREE.TorusGeometry(0.72, 0.05, 8, 20);
-        const ring2 = new THREE.Mesh(ring2Geom, baseMat);
-        ring2.position.y = 0.8;
+        const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.065, 6, 18), armorLightMat);
+        ring2.position.y = 1.24;
         ring2.rotation.x = Math.PI / 3;
-        group.add(ring2);
+        addPart(ring2, true);
 
-        group.userData.gyroRing1 = ring1;
-        group.userData.gyroRing2 = ring2;
+        gyroRing1 = ring1;
+        gyroRing2 = ring2;
         break;
       }
       default: {
@@ -3717,7 +3991,9 @@ class HexBastionGame {
       glowColor,
       isPlayer,
       headHeight,
-      badgeObj
+      badgeObj,
+      gyroRing1,
+      gyroRing2
     };
 
     return group;
@@ -3863,16 +4139,18 @@ class HexBastionGame {
         sp.visible = !isStealth && (this.showUnitLabels !== false);
 
         // Check if another unit sits directly below (r+1 or q-1,r+1) or unit is near bottom edge
+        const rBound = (this.ctbEngine && this.ctbEngine.stage && this.ctbEngine.stage.rBound) ? this.ctbEngine.stage.rBound : 4;
+        const maxWorldZ = this.hexToWorld3D(0, rBound).z + 0.9;
         const hasUnitBelow = this.units.has(`${unit.q},${unit.r + 1}`) || this.units.has(`${unit.q - 1},${unit.r + 1}`);
-        const isBottomEdge = (unit.r >= 4);
+        const isBottomEdge = this.isFlipped ? (unit.r <= -rBound) : (unit.r >= rBound);
         let lx = group.position.x + lbl.offsetX;
         let lz = group.position.z + lbl.offsetZ;
 
         if (hasUnitBelow || isBottomEdge) {
           lx = group.position.x + (unit.q >= 0 ? 1.25 : -1.25);
-          lz = Math.min(group.position.z + 0.55, lbl.maxWorldZ);
+          lz = Math.min(group.position.z + 0.55, maxWorldZ);
         } else {
-          lz = Math.min(lz, lbl.maxWorldZ);
+          lz = Math.min(lz, maxWorldZ);
         }
         sp.position.set(lx, targetBaseY + lbl.offsetY, lz);
       }
@@ -3947,7 +4225,7 @@ class HexBastionGame {
       const key = mesh.userData.key;
       const isHover = (this.hoverHexKey === key);
       const isMoveTarget = this.validMoveHexes.includes(key);
-      const isAttackTarget = (this.gameMode === 'CTB_3V3' && this.ctbAttackZoneKeys && this.ctbAttackZoneKeys.includes(key));
+      const isAttackTarget = (this.isCtbMode() && this.ctbAttackZoneKeys && this.ctbAttackZoneKeys.includes(key));
       const isBoostPad = (mesh.userData.gimmick === 'BOOST_PAD');
       const isDeployTarget = (this.selectedDeckIndex !== null && mesh.userData.terrain !== TERRAIN.OBSTACLE && (this.isFlipped ? mesh.userData.r < 0 : mesh.userData.r > 0));
 
@@ -4033,6 +4311,7 @@ class HexBastionGame {
       }
     }
   }
+
 
 
 
@@ -4765,6 +5044,7 @@ class HexBastionGame {
 
 
 
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -4837,6 +5117,7 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
 
 
 
@@ -5195,6 +5476,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Rendering Loop =================
   render(currentTime) {
     const dt = (currentTime - this.lastTime) / 1000 || 0;
@@ -5235,7 +5517,7 @@ class HexBastionGame {
     );
 
     if (this.isBattleActive && !this.isGameOver && !isOverlayPaused) {
-      if (this.gameMode === 'CTB_3V3') {
+      if (this.isCtbMode()) {
         if (this.gameTimerEl && this.ctbEngine) {
           this.gameTimerEl.textContent = `T${this.ctbEngine.turnCount}`;
         }
@@ -5328,7 +5610,7 @@ class HexBastionGame {
     const pulse = 0.7 + 0.3 * Math.sin(performance.now() * 0.008);
 
     // Draw Boost Pad ⚡ icons in CTB mode
-    if (this.gameMode === 'CTB_3V3' && this.grid) {
+    if (this.isCtbMode() && this.grid) {
       this.grid.forEach(cell => {
         if (cell.gimmick === 'BOOST_PAD' && (!this.ctbEngine || !this.ctbEngine.boostPadCooldowns.has(`${cell.q},${cell.r}`))) {
           const pos = this.getHexScreenPos(cell.q, cell.r);
@@ -5366,7 +5648,7 @@ class HexBastionGame {
       });
     }
 
-    if (this.gameMode === 'CTB_3V3' && this.ctbAttackZoneKeys && this.ctbAttackZoneKeys.length > 0) {
+    if (this.isCtbMode() && this.ctbAttackZoneKeys && this.ctbAttackZoneKeys.length > 0) {
       this.ctbAttackZoneKeys.forEach(key => {
         const cell = this.grid.get(key);
         if (!cell) return;
@@ -5646,6 +5928,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Event Listeners =================
   initEventListeners() {
     window.addEventListener('resize', () => this.initCanvas());
@@ -5813,11 +6096,75 @@ class HexBastionGame {
     this.canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       const zoomSpeed = 0.02;
-      const minRadius = 15;
-      const maxRadius = (this.gameMode === 'TACTICAL') ? 36 : 30;
+      const minRadius = 14;
+      const maxRadius = 48;
       this.cameraRadius = Math.max(minRadius, Math.min(maxRadius, this.cameraRadius + e.deltaY * zoomSpeed));
       this.updateCameraPosition();
     }, { passive: false });
+
+    // Camera Zoom / Fit Buttons
+    if (this.camZoomInBtn) {
+      this.camZoomInBtn.addEventListener('click', () => {
+        this.cameraRadius = Math.max(14, this.cameraRadius - 3.5);
+        this.updateCameraPosition();
+      });
+    }
+    if (this.camZoomOutBtn) {
+      this.camZoomOutBtn.addEventListener('click', () => {
+        this.cameraRadius = Math.min(48, this.cameraRadius + 3.5);
+        this.updateCameraPosition();
+      });
+    }
+    if (this.camFitBtn) {
+      this.camFitBtn.addEventListener('click', () => {
+        this.cameraPanOffset.set(0, 0);
+        this.cameraRadius = this.getDefaultCameraRadius();
+        this.updateCameraPosition();
+        sounds.playStep();
+      });
+    }
+
+    // Pointer Drag Pan for wider 5v5 / 8v8 boards (distinguishes drag from click)
+    let isPointerDown = false;
+    let isDraggingPan = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let panStartX = 0;
+    let panStartY = 0;
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      isPointerDown = true;
+      isDraggingPan = false;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      panStartX = this.cameraPanOffset.x;
+      panStartY = this.cameraPanOffset.y;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!isPointerDown) return;
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      if (!isDraggingPan && Math.hypot(dx, dy) > 8) {
+        isDraggingPan = true;
+      }
+      if (isDraggingPan) {
+        const panScale = 0.032 * (this.cameraRadius / 25);
+        this.cameraPanOffset.x = Math.max(-14, Math.min(14, panStartX - dx * panScale));
+        this.cameraPanOffset.y = Math.max(-14, Math.min(14, panStartY + dy * panScale));
+        this.updateCameraPosition();
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (isDraggingPan) {
+        this._suppressNextClick = true;
+        setTimeout(() => { this._suppressNextClick = false; }, 60);
+      }
+      isPointerDown = false;
+      isDraggingPan = false;
+    });
 
     // Right-Click for Reverse Unit Rotation (逆回転) & Deselection
     this.canvas.addEventListener('contextmenu', (e) => {
@@ -5853,13 +6200,13 @@ class HexBastionGame {
 
     // Left Click for Gameplay Actions
     this.canvas.addEventListener('click', (e) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || this._suppressNextClick) return;
       updateMousePos(e);
       sounds.init();
 
       if (!this.hoverHexKey || this.isGameOver || !this.isBattleActive) return;
 
-      if (this.gameMode === 'CTB_3V3') {
+      if (this.isCtbMode()) {
         this.ctbHandleCanvasClick(this.hoverHexKey);
         return;
       }
@@ -5989,7 +6336,7 @@ class HexBastionGame {
     }
     if (this.ctbBtnCancelCard) {
       this.ctbBtnCancelCard.addEventListener('click', () => {
-        const cancelled = this.ctbEngine.cancelArmedCard();
+        const cancelled = this.ctbEngine.cancelArmedCard(this.getMyCtbTeam());
         if (cancelled) {
           sounds.playStep();
           this.ctbSelectMode('idle');
@@ -6107,10 +6454,12 @@ class HexBastionGame {
     if (this.draftTimerBadge) {
       this.draftTimerBadge.style.color = '#fbbf24';
     }
-    this.maxHp = (this.gameMode === 'CTB_3V3') ? 120 : 20;
+    const stageId = this.getCtbStageId();
+    const stage = CTB_STAGES[stageId] || CTB_STAGES.STANDARD_3V3;
+    this.maxHp = stage.coreHp || 120;
     this.playerHp = this.maxHp;
     this.enemyHp = this.maxHp;
-    this.matchTime = (this.gameMode === 'TACTICAL' || this.gameMode === 'CTB_3V3') ? Infinity : 300;
+    this.matchTime = Infinity;
     this.playerEnergy = 6;
     this.aiEnergy = 5;
     if (this.energyValEl) this.energyValEl.textContent = `${Math.floor(this.playerEnergy)} / ${this.maxEnergy}`;
@@ -6155,7 +6504,7 @@ class HexBastionGame {
     this.initCanvas();
     this.generateSymmetricalMap();
 
-    const isCtb = (this.gameMode === 'CTB_3V3');
+    const isCtb = this.isCtbMode();
     const tacticalPanel = document.getElementById('tactical-panel');
     const enemyHandPanel = document.getElementById('enemy-hand-panel');
     const unitDeckPanel = document.getElementById('unit-deck-panel');
@@ -6173,7 +6522,7 @@ class HexBastionGame {
       this.ctbAnimating = false;
       this.ctbPreviewCost = undefined;
       this.ctbPreviewHyperBoost = false;
-      this.ctbEngine.reset(this.grid, (q, r) => this.hexToWorld3D(q, r));
+      this.ctbEngine.reset(this.grid, (q, r) => this.hexToWorld3D(q, r), this.getCtbStageId());
       this.ctbSyncUnitsFromEngine();
       this.ctbRenderCards();
       this.ctbUpdateHud();
@@ -6201,17 +6550,17 @@ class HexBastionGame {
     }
   }
 
-  // ================= CTB 3v3 Tactics Controller =================
+  // ================= CTB Tactics Controller =================
   ctbSyncUnitsFromEngine() {
     this.units.clear();
     this.grid.forEach(cell => { cell.owner = null; });
-    const allyOwner = this.myTeam;
-    const enemyOwner = this.enemyTeam;
+    const myCtbTeam = this.getMyCtbTeam();
+    const enemyCtbTeam = this.getEnemyCtbTeam();
 
     this.ctbEngine.units.forEach(u => {
       if (!u.alive) return;
       const key = `${u.q},${u.r}`;
-      const owner = (u.team === 'ally') ? allyOwner : enemyOwner;
+      const owner = (u.team === myCtbTeam) ? this.myTeam : this.enemyTeam;
       const cell = this.grid.get(key);
       if (cell) cell.owner = owner;
       const isHg = !!(cell && cell.terrain === TERRAIN.HIGH_GROUND);
@@ -6257,18 +6606,19 @@ class HexBastionGame {
     }
 
     // Update Core HP HUD
-    this.playerHp = this.ctbEngine.cores.ally.hp;
-    this.enemyHp = this.ctbEngine.cores.enemy.hp;
+    this.playerHp = this.ctbEngine.cores[myCtbTeam].hp;
+    this.enemyHp = this.ctbEngine.cores[enemyCtbTeam].hp;
     this.playerHpEl.textContent = this.playerHp;
     this.enemyHpEl.textContent = this.enemyHp;
     if (this.playerMaxHpEl) this.playerMaxHpEl.textContent = this.maxHp;
     if (this.enemyMaxHpEl) this.enemyMaxHpEl.textContent = this.maxHp;
     this.playerHpBar.style.width = `${Math.max(0, (this.playerHp / this.maxHp) * 100)}%`;
     this.enemyHpBar.style.width = `${Math.max(0, (this.enemyHp / this.maxHp) * 100)}%`;
-    const allyCount = this.ctbEngine.units.filter(u => u.alive && u.team === 'ally').length;
-    const enemyCount = this.ctbEngine.units.filter(u => u.alive && u.team === 'enemy').length;
-    this.playerUnitCountEl.textContent = `${allyCount}/3`;
-    this.enemyUnitCountEl.textContent = `${enemyCount}/3`;
+    const totalPerTeam = (this.ctbEngine.stage && this.ctbEngine.stage.allySpawns) ? this.ctbEngine.stage.allySpawns.length : 3;
+    const allyCount = this.ctbEngine.units.filter(u => u.alive && u.team === myCtbTeam).length;
+    const enemyCount = this.ctbEngine.units.filter(u => u.alive && u.team === enemyCtbTeam).length;
+    this.playerUnitCountEl.textContent = `${allyCount}/${totalPerTeam}`;
+    this.enemyUnitCountEl.textContent = `${enemyCount}/${totalPerTeam}`;
     this.updateUnitInspector();
   }
 
@@ -6281,11 +6631,15 @@ class HexBastionGame {
   ctbRenderTimeline() {
     if (!this.ctbTimelineList || !this.ctbEngine) return;
     if (this.ctbTurnBadge) this.ctbTurnBadge.textContent = `T${this.ctbEngine.turnCount}`;
-    const timeline = this.ctbEngine.getCtbTimeline(8, this.ctbPreviewCost, this.ctbPreviewHyperBoost);
+    const aliveCount = this.ctbEngine.units.filter(u => u.alive).length;
+    const slotCount = Math.min(16, Math.max(8, aliveCount + 2));
+    const myCtbTeam = this.getMyCtbTeam();
+    const timeline = this.ctbEngine.getCtbTimeline(slotCount, this.ctbPreviewCost, this.ctbPreviewHyperBoost);
     this.ctbTimelineList.innerHTML = '';
     timeline.forEach((entry, idx) => {
+      const sideClass = (entry.team === myCtbTeam) ? 'ally' : 'enemy';
       const div = document.createElement('div');
-      div.className = `ctb-slot ${entry.team}${entry.isCurrent ? ' current' : ''}${entry.isPreview ? ' preview' : ''}`;
+      div.className = `ctb-slot ${sideClass}${entry.isCurrent ? ' current' : ''}${entry.isPreview ? ' preview' : ''}`;
       div.innerHTML = `
         <span>${idx === 0 ? '▶ ' : ''}${entry.emoji} ${entry.nameJa}</span>
         <span class="ctb-slot-ct">${entry.isCurrent ? '行動中' : `+${entry.ct}`}</span>
@@ -6298,9 +6652,11 @@ class HexBastionGame {
     if (!this.ctbCardsRow || !this.ctbEngine) return;
     this.ctbCardsRow.innerHTML = '';
     const activeU = this.ctbEngine.getActiveUnit();
-    const isAllyTurn = !!(activeU && activeU.team === 'ally' && !this.ctbAnimating && !this.isGameOver);
+    const myCtbTeam = this.getMyCtbTeam();
+    const isAllyTurn = !!(activeU && activeU.team === myCtbTeam && !this.ctbAnimating && !this.isGameOver);
+    const cards = this.ctbEngine.getCardsForTeam(myCtbTeam);
 
-    this.ctbEngine.cards.forEach(card => {
+    cards.forEach(card => {
       const btn = document.createElement('button');
       btn.className = 'ctb-card-btn';
       const armed = activeU && (
@@ -6332,16 +6688,17 @@ class HexBastionGame {
     this.ctbRenderCards();
 
     const activeU = this.ctbEngine.getActiveUnit();
-    const isAllyTurn = !!(activeU && activeU.team === 'ally' && !this.ctbAnimating && !this.isGameOver);
+    const myCtbTeam = this.getMyCtbTeam();
+    const isAllyTurn = !!(activeU && activeU.team === myCtbTeam && !this.ctbAnimating && !this.isGameOver);
     const hasMoved = this.ctbEngine.hasMovedThisTurn;
 
     if (this.ctbActiveBadge) {
       if (!activeU) this.ctbActiveBadge.textContent = '決着';
-      else if (activeU.team === 'ally') {
+      else if (activeU.team === myCtbTeam) {
         this.ctbActiveBadge.textContent = hasMoved ? `${activeU.emoji} ${activeU.nameJa} (移動後: 攻撃/終了)` : `${activeU.emoji} ${activeU.nameJa} の番`;
         this.ctbActiveBadge.style.color = '#fbbf24';
       } else {
-        this.ctbActiveBadge.textContent = `敵: ${activeU.emoji} ${activeU.nameJa} 思考中...`;
+        this.ctbActiveBadge.textContent = this.isPvP ? `相手: ${activeU.emoji} ${activeU.nameJa} 思考中...` : `敵: ${activeU.emoji} ${activeU.nameJa} 思考中...`;
         this.ctbActiveBadge.style.color = '#fb7185';
       }
     }
@@ -6401,7 +6758,7 @@ class HexBastionGame {
 
   ctbSelectMode(mode) {
     const activeU = this.ctbEngine.getActiveUnit();
-    if (!activeU || activeU.team !== 'ally' || this.ctbAnimating || this.isGameOver) return;
+    if (!activeU || activeU.team !== this.getMyCtbTeam() || this.ctbAnimating || this.isGameOver) return;
     sounds.init();
 
     if (this.ctbMode === mode && mode !== 'idle') {
@@ -6424,7 +6781,7 @@ class HexBastionGame {
 
   ctbHandleCanvasClick(hexKey) {
     const activeU = this.ctbEngine.getActiveUnit();
-    if (!activeU || activeU.team !== 'ally' || this.ctbAnimating || this.isGameOver) return;
+    if (!activeU || activeU.team !== this.getMyCtbTeam() || this.ctbAnimating || this.isGameOver) return;
 
     const parts = hexKey.split(',').map(Number);
     const q = parts[0];
@@ -6433,6 +6790,7 @@ class HexBastionGame {
     if (this.ctbMode === 'move' && this.validMoveHexes.includes(hexKey)) {
       const res = this.ctbEngine.executeMove({ q, r }, false);
       if (res.ok) {
+        if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'move', q, r });
         sounds.playStep();
         this.validMoveHexes = [];
         this.ctbAttackZoneKeys = [];
@@ -6454,6 +6812,7 @@ class HexBastionGame {
     if (this.ctbMode === 'attack' && this.ctbAttackZoneKeys.includes(hexKey)) {
       const atkRes = this.ctbEngine.executeAttack({ q, r });
       if (atkRes) {
+        if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'attack', q, r });
         this.ctbMode = 'idle';
         this.validMoveHexes = [];
         this.ctbAttackZoneKeys = [];
@@ -6476,6 +6835,7 @@ class HexBastionGame {
         newDir = ctbClosestDir(activeU, { q, r }, (hq, hr) => this.hexToWorld3D(hq, hr));
       }
       this.ctbEngine.executeRotate(newDir);
+      if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'rotate', newDir });
       sounds.playDeploy();
       this.ctbMode = 'idle';
       this.validMoveHexes = [];
@@ -6504,7 +6864,10 @@ class HexBastionGame {
 
   ctbHandleFinishMove() {
     if (this.ctbAnimating || this.isGameOver) return;
+    const activeU = this.ctbEngine.getActiveUnit();
+    if (!activeU || activeU.team !== this.getMyCtbTeam()) return;
     this.ctbEngine.executePostMoveWait();
+    if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'post_move_wait' });
     sounds.playStep();
     this.ctbMode = 'idle';
     this.validMoveHexes = [];
@@ -6516,8 +6879,9 @@ class HexBastionGame {
 
   ctbHandleWait() {
     const activeU = this.ctbEngine.getActiveUnit();
-    if (!activeU || activeU.team !== 'ally' || this.ctbAnimating || this.isGameOver) return;
+    if (!activeU || activeU.team !== this.getMyCtbTeam() || this.ctbAnimating || this.isGameOver) return;
     this.ctbEngine.executeWait();
+    if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'wait' });
     sounds.playStep();
     this.ctbMode = 'idle';
     this.validMoveHexes = [];
@@ -6528,8 +6892,10 @@ class HexBastionGame {
   }
 
   ctbHandleCardClick(cardId) {
-    const res = this.ctbEngine.useCard(cardId);
+    const myCtbTeam = this.getMyCtbTeam();
+    const res = this.ctbEngine.useCard(cardId, myCtbTeam);
     if (!res.ok) return;
+    if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'card', cardId });
     sounds.playBuff();
     if (cardId === 'hyper_boost') {
       this.triggerBanner('🐆 HYPER BOOST!');
@@ -6548,21 +6914,62 @@ class HexBastionGame {
     }
   }
 
+  ctbApplyRemoteAction(data) {
+    const activeU = this.ctbEngine.getActiveUnit();
+    if (!activeU) return;
+    const remoteTeam = this.getEnemyCtbTeam();
+    if (activeU.team !== remoteTeam) return;
+
+    if (data.action === 'move') {
+      const mv = this.ctbEngine.executeMove({ q: data.q, r: data.r }, false);
+      if (mv.ok) {
+        sounds.playStep();
+        if (mv.boostTriggered) {
+          this.showFloatingText('⚡ 加速パネル! CT-25%', this.getHexScreenPos(data.q, data.r), '#c084fc');
+        }
+      }
+    } else if (data.action === 'post_move_wait') {
+      this.ctbEngine.executePostMoveWait();
+      sounds.playStep();
+    } else if (data.action === 'attack') {
+      const atkRes = this.ctbEngine.executeAttack({ q: data.q, r: data.r });
+      if (atkRes) this.ctbPlayAttackFX(activeU, atkRes);
+    } else if (data.action === 'rotate') {
+      this.ctbEngine.executeRotate(data.newDir);
+      sounds.playDeploy();
+    } else if (data.action === 'wait') {
+      this.ctbEngine.executeWait();
+      sounds.playStep();
+    } else if (data.action === 'card') {
+      const res = this.ctbEngine.useCard(data.cardId, remoteTeam);
+      if (res.ok) {
+        sounds.playBuff();
+        if (data.cardId === 'hyper_boost') this.triggerBanner('相手が HYPER BOOST!');
+      }
+    }
+
+    this.ctbSyncUnitsFromEngine();
+    this.ctbUpdateHud();
+    this.ctbCheckWinner();
+  }
+
   ctbPlayAttackFX(attacker, atkRes) {
     sounds.playLaser();
     const wFrom = this.hexToWorld3D(attacker.q, attacker.r);
     const wTo = this.hexToWorld3D(atkRes.beamEndQ, atkRes.beamEndR);
-    this.createLaser3D(wFrom, wTo, attacker.team === 'ally' ? this.myTeam : this.enemyTeam);
+    const myCtbTeam = this.getMyCtbTeam();
+    this.createLaser3D(wFrom, wTo, attacker.team === myCtbTeam ? this.myTeam : this.enemyTeam);
     atkRes.hits.forEach(h => {
       const pos = this.getHexScreenPos(h.q, h.r);
       this.createHitSparks(pos, h.targetType === 'core' ? '#fbbf24' : '#ef4444');
-      const suffix = h.guarded ? ' (守護軽減!)' : (h.highGroundBonus ? ' (高台!)' : '');
-      this.showFloatingText(`-${h.damage}${suffix}`, pos, '#ef4444');
+      const guardTxt = h.guarded ? ' (守護軽減!)' : (h.highGroundBonus ? ' (高台!)' : '');
+      const delayTxt = h.ctDelayed ? ` (CT+${h.ctDelayed})` : '';
+      this.showFloatingText(`-${h.damage}${guardTxt}${delayTxt}`, pos, '#ef4444');
     });
   }
 
   ctbRunEnemyTurnIfNeeded() {
-    if (this.isGameOver || this.gameMode !== 'CTB_3V3') return;
+    if (this.isGameOver || !this.isCtbMode() || this.isPvP) return;
     const activeU = this.ctbEngine.getActiveUnit();
     if (!activeU || activeU.team !== 'enemy') return;
 
@@ -6570,7 +6977,7 @@ class HexBastionGame {
     this.ctbUpdateHud();
 
     setTimeout(() => {
-      if (this.isGameOver || this.gameMode !== 'CTB_3V3') {
+      if (this.isGameOver || !this.isCtbMode() || this.isPvP) {
         this.ctbAnimating = false;
         return;
       }
@@ -6609,7 +7016,7 @@ class HexBastionGame {
   ctbCheckWinner() {
     if (!this.ctbEngine.winner) return false;
     this.stats.damageDealt = this.ctbEngine.totalDamageDealt;
-    this.resolveMatchVictory(this.ctbEngine.winner === 'ally');
+    this.resolveMatchVictory(this.ctbEngine.winner === this.getMyCtbTeam());
     return true;
   }
 }
@@ -6618,6 +7025,7 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
 
 
 

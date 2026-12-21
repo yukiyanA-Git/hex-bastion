@@ -1833,6 +1833,8 @@ body {
   top: 12px;
   left: 12px;
   width: 215px;
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
   background: rgba(10, 16, 30, 0.92);
   border: 1px solid rgba(56, 189, 248, 0.4);
   border-radius: 10px;
@@ -1840,6 +1842,34 @@ body {
   z-index: 25;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
   pointer-events: auto;
+}
+
+.arena-cam-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 5px;
+  z-index: 25;
+  pointer-events: auto;
+}
+
+.arena-cam-btn {
+  background: rgba(10, 16, 30, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+  border-radius: 7px;
+  padding: 5px 9px;
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.arena-cam-btn:hover {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
 }
 
 .ctb-timeline-header {
@@ -2109,17 +2139,26 @@ body {
   .ctb-timeline-list {
     flex-direction: row;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     gap: 4px;
     flex: 1;
+    scrollbar-width: thin;
   }
   .ctb-slot {
-    padding: 2px 5px;
+    padding: 2px 6px;
     font-size: 0.65rem;
     white-space: nowrap;
     gap: 4px;
+    flex-shrink: 0;
   }
-  .ctb-slot:nth-child(n+6) {
-    display: none;
+  .arena-cam-controls {
+    top: 40px;
+    right: 6px;
+    gap: 3px;
+  }
+  .arena-cam-btn {
+    padding: 3px 6px;
+    font-size: 0.66rem;
   }
   #bottom-hud {
     padding: 4px 6px;

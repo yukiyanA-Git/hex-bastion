@@ -61,7 +61,10 @@ export class CtbTacticsEngine {
     this.boostPadCooldowns = new Map();
   }
 
-  reset(grid, hexToWorldFn) {
+  reset(grid, hexToWorldFn, stageId = null) {
+    if (stageId && CTB_STAGES[stageId]) {
+      this.stage = CTB_STAGES[stageId];
+    }
     this.grid = grid;
     this.hexToWorldFn = hexToWorldFn;
     this.turnCount = 1;
@@ -109,13 +112,20 @@ export class CtbTacticsEngine {
       ...s.enemySpawns.map((sp, i) => spawn(`enemy_${sp.kind}_${i}`, 'enemy', sp, 2))
     ];
 
-    this.cards = CTB_CARDS_DB.map((c) => ({
-      ...c,
-      instanceId: `ctb_${c.id}`,
-      used: false
-    }));
+    this.cardsByTeam = {
+      ally: CTB_CARDS_DB.map((c) => ({ ...c, instanceId: `ctb_ally_${c.id}`, used: false })),
+      enemy: CTB_CARDS_DB.map((c) => ({ ...c, instanceId: `ctb_enemy_${c.id}`, used: false }))
+    };
+    this.cards = this.cardsByTeam.ally;
 
     this.advanceToNextTurn();
+  }
+
+  getCardsForTeam(team = 'ally') {
+    if (this.cardsByTeam && this.cardsByTeam[team]) {
+      return this.cardsByTeam[team];
+    }
+    return this.cards;
   }
 
   getUnit(id) {
@@ -423,7 +433,7 @@ export class CtbTacticsEngine {
 
     const usedQuickStep = u.quickStepActive;
     if (usedQuickStep) {
-      const qsCard = this.cards.find((c) => c.id === 'quick_step' && !c.used);
+      const qsCard = this.getCardsForTeam(u.team).find((c) => c.id === 'quick_step' && !c.used);
       if (qsCard) qsCard.used = true;
     }
 
@@ -477,7 +487,7 @@ export class CtbTacticsEngine {
     const baseDmg = this.getEffectiveAtk(u);
     const hg = this.isHighGround(u.q, u.r);
 
-    const hitHexes = cfg.piercing ? zone : [targetHex];
+    const hitHexes = (cfg.piercing || cfg.aoeCone) ? zone : [targetHex];
     const hits = [];
 
     for (const h of hitHexes) {
@@ -526,6 +536,10 @@ export class CtbTacticsEngine {
         if (u.team === 'ally') this.totalDamageDealt += unitDmg;
         const killed = victim.hp <= 0;
         if (killed) victim.alive = false;
+        const ctDelayed = (!killed && cfg.ctDelayOnHit) ? cfg.ctDelayOnHit : 0;
+        if (ctDelayed > 0) {
+          victim.ct += ctDelayed;
+        }
         hits.push({
           targetType: 'unit',
           targetId: victim.id,
@@ -533,16 +547,17 @@ export class CtbTacticsEngine {
           r: h.r,
           damage: unitDmg,
           killed,
-          highGroundBonus: hg
+          highGroundBonus: hg,
+          ctDelayed
         });
       }
     }
 
     if (hits.length === 0) return null;
 
-    const lastHex = cfg.piercing ? zone[zone.length - 1] : targetHex;
+    const lastHex = (cfg.piercing || cfg.aoeCone) ? zone[zone.length - 1] : targetHex;
     if (u.overdriveActive) {
-      const odCard = this.cards.find((c) => c.id === 'overdrive' && !c.used);
+      const odCard = this.getCardsForTeam(u.team).find((c) => c.id === 'overdrive' && !c.used);
       if (odCard) odCard.used = true;
     }
 
@@ -562,9 +577,9 @@ export class CtbTacticsEngine {
     };
   }
 
-  cancelArmedCard() {
+  cancelArmedCard(team = 'ally') {
     const u = this.getActiveUnit();
-    if (!u || u.team !== 'ally') return null;
+    if (!u || u.team !== team) return null;
     if (u.quickStepActive) {
       u.quickStepActive = false;
       return 'quick_step';
@@ -576,10 +591,10 @@ export class CtbTacticsEngine {
     return null;
   }
 
-  useCard(cardId) {
+  useCard(cardId, team = 'ally') {
     const u = this.getActiveUnit();
-    if (!u || u.team !== 'ally' || this.winner) return { ok: false };
-    const card = this.cards.find((c) => c.id === cardId && !c.used);
+    if (!u || u.team !== team || this.winner) return { ok: false };
+    const card = this.getCardsForTeam(team).find((c) => c.id === cardId && !c.used);
     if (!card) return { ok: false };
 
     if (cardId === 'hyper_boost') {
@@ -587,7 +602,7 @@ export class CtbTacticsEngine {
       u.overdriveActive = false;
       card.used = true;
       for (const ally of this.units) {
-        if (!ally.alive || ally.team !== 'ally') continue;
+        if (!ally.alive || ally.team !== team) continue;
         if (ally.id !== u.id) {
           ally.speedBuffTurns = 2;
           ally.ct = Math.max(5, Math.round(ally.ct * 0.7));

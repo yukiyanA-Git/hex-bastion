@@ -284,22 +284,22 @@ export const UNIT_VISUAL_CONFIG = {
       rimIntensity: 0.95
     },
     SPREAD: {
-      silhouette: 'ARTILLERY_TURRET',
-      headHeight: 1.65,
-      scale: 1.0,
-      rimIntensity: 0.9
+      silhouette: 'TRI_BARREL_FAN_ARTILLERY',
+      headHeight: 1.58,
+      scale: 1.08,
+      rimIntensity: 0.95
     },
     REFLECTOR: {
-      silhouette: 'MIRROR_PRISM',
-      headHeight: 1.7,
-      scale: 1.0,
-      rimIntensity: 0.9
+      silhouette: 'V_PRISM_MIRROR_BULWARK',
+      headHeight: 1.72,
+      scale: 1.08,
+      rimIntensity: 0.95
     },
     DISRUPTOR: {
-      silhouette: 'GYRO_SPHERE',
-      headHeight: 1.8,
-      scale: 1.0,
-      rimIntensity: 0.9
+      silhouette: 'GYRO_PULSE_PYLON',
+      headHeight: 1.88,
+      scale: 1.08,
+      rimIntensity: 0.95
     }
   }
 };

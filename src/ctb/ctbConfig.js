@@ -99,6 +99,68 @@ export const CTB_UNIT_CONFIGS = {
     coreGuard: true, // Adjacent to own Core reduces Core damage by 35%
     frontArmor: 0.25, // 25% damage reduction when hit from the front
     desc: '高耐久の盾役。正面被ダメ25%軽減＆自軍コア隣接時にコア被ダメ35%軽減（守護）を発動。'
+  },
+  spread: {
+    id: 'spread',
+    legacyType: 'SPREAD',
+    nameJa: 'スプレッド',
+    emoji: '💥',
+    roleJa: '扇状制圧',
+    maxHp: 80,
+    atk: 18,
+    speed: 12,
+    moveRange: 2,
+    attackRange: 2,
+    attackCost: 105,
+    attackLabelJa: '扇状砲',
+    attackWeightLabel: '中',
+    piercing: false,
+    aoeCone: true, // Hits all enemies inside the forward cone simultaneously
+    arcMode: 'CONE',
+    coreGuard: false,
+    frontArmor: 0,
+    desc: '近〜中距離の扇状制圧砲。射程2の前方扇状にいる敵をまとめて同時攻撃する。'
+  },
+  reflector: {
+    id: 'reflector',
+    legacyType: 'REFLECTOR',
+    nameJa: 'リフレクター',
+    emoji: '🪞',
+    roleJa: '反射装甲',
+    maxHp: 90,
+    atk: 14,
+    speed: 13,
+    moveRange: 2,
+    attackRange: 2,
+    attackCost: 95,
+    attackLabelJa: '反射光',
+    attackWeightLabel: '軽',
+    piercing: false,
+    arcMode: 'CONE',
+    coreGuard: false,
+    frontArmor: 0.35, // 35% front prism armor
+    desc: 'プリズム装甲の遊撃盾。正面からの被ダメを35%軽減しつつ素早く前線を支える。'
+  },
+  disruptor: {
+    id: 'disruptor',
+    legacyType: 'DISRUPTOR',
+    nameJa: 'ディスラプター',
+    emoji: '🌀',
+    roleJa: '遅延妨害',
+    maxHp: 65,
+    atk: 15,
+    speed: 14,
+    moveRange: 2,
+    attackRange: 3,
+    attackCost: 100,
+    attackLabelJa: '遅延波',
+    attackWeightLabel: '中',
+    piercing: false,
+    ctDelayOnHit: 25, // Delays victim's next CTB turn by +25
+    arcMode: 'CONE',
+    coreGuard: false,
+    frontArmor: 0,
+    desc: '妨害パルス砲。攻撃を当てた敵の次回行動CTを+25遅延させ、行動順を崩す。'
   }
 };
 
@@ -166,6 +228,104 @@ export const CTB_STAGES = {
       { kind: 'arrow', q: 2, r: -3, dir: 3 },
       { kind: 'ironclad', q: 0, r: -3, dir: 3 },
       { kind: 'railgun', q: -2, r: -3, dir: 3 }
+    ]
+  },
+  ARENA_5V5: {
+    id: 'ARENA_5V5',
+    nameJa: '防衛線アリーナ (5v5)',
+    qBound: 4,
+    rBound: 5,
+    coreHp: 180,
+    allyCore: { q: 0, r: 5 },
+    enemyCore: { q: 0, r: -5 },
+    // 9x11 = 99 hexes (q in [-4..4], r in [-5..5])
+    highGrounds: [
+      { q: 0, r: 0 },
+      { q: -2, r: 0 },
+      { q: 2, r: 0 },
+      { q: -1, r: 2 },
+      { q: 1, r: -2 }
+    ],
+    boostPads: [
+      { q: -3, r: 1 },
+      { q: 3, r: -1 },
+      { q: -3, r: -1 },
+      { q: 3, r: 1 }
+    ],
+    obstacles: [
+      { q: -1, r: 1 },
+      { q: 1, r: -1 },
+      { q: -2, r: -2 },
+      { q: 2, r: 2 }
+    ],
+    allySpawns: [
+      { kind: 'spread', q: -2, r: 3, dir: 0 },
+      { kind: 'ironclad', q: 0, r: 3, dir: 0 },
+      { kind: 'arrow', q: 2, r: 3, dir: 0 },
+      { kind: 'railgun', q: -1, r: 4, dir: 0 },
+      { kind: 'disruptor', q: 1, r: 4, dir: 0 }
+    ],
+    enemySpawns: [
+      { kind: 'spread', q: 2, r: -3, dir: 3 },
+      { kind: 'ironclad', q: 0, r: -3, dir: 3 },
+      { kind: 'arrow', q: -2, r: -3, dir: 3 },
+      { kind: 'railgun', q: 1, r: -4, dir: 3 },
+      { kind: 'disruptor', q: -1, r: -4, dir: 3 }
+    ]
+  },
+  GRAND_8V8: {
+    id: 'GRAND_8V8',
+    nameJa: '大要塞戦線 (8v8)',
+    qBound: 5,
+    rBound: 6,
+    coreHp: 240,
+    allyCore: { q: 0, r: 6 },
+    enemyCore: { q: 0, r: -6 },
+    // 11x13 = 143 hexes (q in [-5..5], r in [-6..6])
+    highGrounds: [
+      { q: 0, r: 0 },
+      { q: -2, r: 0 },
+      { q: 2, r: 0 },
+      { q: -3, r: 2 },
+      { q: 3, r: -2 },
+      { q: 1, r: 2 },
+      { q: -1, r: -2 }
+    ],
+    boostPads: [
+      { q: -4, r: 1 },
+      { q: 4, r: -1 },
+      { q: -4, r: -1 },
+      { q: 4, r: 1 },
+      { q: -2, r: 3 },
+      { q: 2, r: -3 }
+    ],
+    obstacles: [
+      { q: -1, r: 1 },
+      { q: 1, r: -1 },
+      { q: -3, r: -1 },
+      { q: 3, r: 1 },
+      { q: 0, r: 3 },
+      { q: 0, r: -3 }
+    ],
+    allySpawns: [
+      { kind: 'spread', q: -3, r: 4, dir: 0 },
+      { kind: 'ironclad', q: -1, r: 4, dir: 0 },
+      { kind: 'ironclad', q: 1, r: 4, dir: 0 },
+      { kind: 'reflector', q: 3, r: 4, dir: 0 },
+      { kind: 'arrow', q: -4, r: 5, dir: 0 },
+      { kind: 'railgun', q: -2, r: 5, dir: 0 },
+      { kind: 'disruptor', q: 2, r: 5, dir: 0 },
+      { kind: 'arrow', q: 4, r: 5, dir: 0 }
+    ],
+    enemySpawns: [
+      { kind: 'spread', q: 3, r: -4, dir: 3 },
+      { kind: 'ironclad', q: 1, r: -4, dir: 3 },
+      { kind: 'ironclad', q: -1, r: -4, dir: 3 },
+      { kind: 'reflector', q: -3, r: -4, dir: 3 },
+      { kind: 'arrow', q: 4, r: -5, dir: 3 },
+      { kind: 'railgun', q: 2, r: -5, dir: 3 },
+      { kind: 'disruptor', q: -2, r: -5, dir: 3 },
+      { kind: 'arrow', q: -4, r: -5, dir: 3 }
     ]
   }
 };
