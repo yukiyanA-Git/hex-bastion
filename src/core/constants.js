@@ -232,3 +232,74 @@ export const BUFF_CARDS_DB = [
     desc: '指定した味方ユニット1体の最大HPと現在HPを永続的に【1.3倍】に強化する。巨象の強靭な生命力で前線の要塞と化す。'
   }
 ];
+
+/**
+ * Centralized 3D Unit Visual Configuration
+ * Keeps team shading bands, rim/outline colors, label offsets, and unit silhouette proportions
+ * in a single extensible registry.
+ */
+export const UNIT_VISUAL_CONFIG = {
+  teamPalettes: {
+    ally: {
+      armorDark: 0x101c2e,   // Deep slate-cyan shadow
+      armorMid: 0x1a304a,    // Mid cyan-steel body (equal luminance to enemy)
+      armorLight: 0x26486b,  // Upper highlight armor plate
+      rimColor: 0x38bdf8,    // Brighter contour edge line
+      seamGlow: 0x00e5ff,    // Emissive team seam / visor / ring
+      emissiveTint: 0x082f49 // Subtle dark-cyan tint (no white blow-out)
+    },
+    enemy: {
+      armorDark: 0x211124,   // Deep slate-magenta shadow
+      armorMid: 0x361a38,    // Mid magenta-steel body
+      armorLight: 0x4f264f,  // Upper highlight armor plate
+      rimColor: 0xfb7185,    // Brighter contour edge line
+      seamGlow: 0xff3366,    // Emissive team seam / visor / ring
+      emissiveTint: 0x3b0a20 // Subtle dark-magenta tint
+    }
+  },
+  label: {
+    offsetX: 0.42,
+    offsetY: 0.08,
+    offsetZ: 1.05,
+    maxWorldZ: 5.5, // Clamp bottom-row labels inside arena bounds
+    scale: [1.65, 0.54, 1.0]
+  },
+  units: {
+    ARROW: {
+      silhouette: 'TALL_SLENDER_ARCHER',
+      headHeight: 2.35,
+      scale: 1.08,
+      rimIntensity: 0.95
+    },
+    SNIPER: {
+      silhouette: 'LOW_LONG_RAILGUN',
+      headHeight: 1.15,
+      scale: 1.08,
+      rimIntensity: 0.95
+    },
+    TANK: {
+      silhouette: 'WIDE_SQUAT_SHIELD_TANK',
+      headHeight: 1.48,
+      scale: 1.12,
+      rimIntensity: 0.95
+    },
+    SPREAD: {
+      silhouette: 'ARTILLERY_TURRET',
+      headHeight: 1.65,
+      scale: 1.0,
+      rimIntensity: 0.9
+    },
+    REFLECTOR: {
+      silhouette: 'MIRROR_PRISM',
+      headHeight: 1.7,
+      scale: 1.0,
+      rimIntensity: 0.9
+    },
+    DISRUPTOR: {
+      silhouette: 'GYRO_SPHERE',
+      headHeight: 1.8,
+      scale: 1.0,
+      rimIntensity: 0.9
+    }
+  }
+};

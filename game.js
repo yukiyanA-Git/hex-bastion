@@ -509,6 +509,77 @@ const BUFF_CARDS_DB = [
   }
 ];
 
+/**
+ * Centralized 3D Unit Visual Configuration
+ * Keeps team shading bands, rim/outline colors, label offsets, and unit silhouette proportions
+ * in a single extensible registry.
+ */
+const UNIT_VISUAL_CONFIG = {
+  teamPalettes: {
+    ally: {
+      armorDark: 0x101c2e,   // Deep slate-cyan shadow
+      armorMid: 0x1a304a,    // Mid cyan-steel body (equal luminance to enemy)
+      armorLight: 0x26486b,  // Upper highlight armor plate
+      rimColor: 0x38bdf8,    // Brighter contour edge line
+      seamGlow: 0x00e5ff,    // Emissive team seam / visor / ring
+      emissiveTint: 0x082f49 // Subtle dark-cyan tint (no white blow-out)
+    },
+    enemy: {
+      armorDark: 0x211124,   // Deep slate-magenta shadow
+      armorMid: 0x361a38,    // Mid magenta-steel body
+      armorLight: 0x4f264f,  // Upper highlight armor plate
+      rimColor: 0xfb7185,    // Brighter contour edge line
+      seamGlow: 0xff3366,    // Emissive team seam / visor / ring
+      emissiveTint: 0x3b0a20 // Subtle dark-magenta tint
+    }
+  },
+  label: {
+    offsetX: 0.42,
+    offsetY: 0.08,
+    offsetZ: 1.05,
+    maxWorldZ: 5.5, // Clamp bottom-row labels inside arena bounds
+    scale: [1.65, 0.54, 1.0]
+  },
+  units: {
+    ARROW: {
+      silhouette: 'TALL_SLENDER_ARCHER',
+      headHeight: 2.35,
+      scale: 1.08,
+      rimIntensity: 0.95
+    },
+    SNIPER: {
+      silhouette: 'LOW_LONG_RAILGUN',
+      headHeight: 1.15,
+      scale: 1.08,
+      rimIntensity: 0.95
+    },
+    TANK: {
+      silhouette: 'WIDE_SQUAT_SHIELD_TANK',
+      headHeight: 1.48,
+      scale: 1.12,
+      rimIntensity: 0.95
+    },
+    SPREAD: {
+      silhouette: 'ARTILLERY_TURRET',
+      headHeight: 1.65,
+      scale: 1.0,
+      rimIntensity: 0.9
+    },
+    REFLECTOR: {
+      silhouette: 'MIRROR_PRISM',
+      headHeight: 1.7,
+      scale: 1.0,
+      rimIntensity: 0.9
+    },
+    DISRUPTOR: {
+      silhouette: 'GYRO_SPHERE',
+      headHeight: 1.8,
+      scale: 1.0,
+      rimIntensity: 0.9
+    }
+  }
+};
+
 
 // ================= CTB 3v3 Tactics Modules =================
 /**
@@ -1457,6 +1528,7 @@ class HexBastionGame {
     this.ctbAnimating = false;
     this.ctbPreviewCost = undefined;
     this.ctbPreviewHyperBoost = false;
+    this.showUnitLabels = !window.location.search.includes('labels=0');
     this.perfToggleBtn = document.getElementById('perf-toggle-btn');
     this.startPerfBtn = document.getElementById('start-perf-btn');
     this.pvpTabHost = document.getElementById('pvp-tab-host');
@@ -1733,7 +1805,7 @@ class HexBastionGame {
       const dpr = this.perfMode ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.25);
       this.renderer3D.setPixelRatio(dpr);
       this.renderer3D.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer3D.toneMappingExposure = 1.35;
+      this.renderer3D.toneMappingExposure = 1.05;
       this.renderer3D.shadowMap.enabled = !this.perfMode;
       this.renderer3D.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -1745,29 +1817,29 @@ class HexBastionGame {
       this.camera = new THREE.PerspectiveCamera(40, width / height, 0.5, 120);
       this.updateCameraPosition();
 
-      // Lighting Setup
-      const ambientLight = new THREE.AmbientLight(0x0f172a, 2.5);
+      // Balanced Lighting Setup (Prevents cyan white blow-out on ally half)
+      const ambientLight = new THREE.AmbientLight(0x0f172a, 2.0);
       this.scene.add(ambientLight);
 
-      const dirLight = new THREE.DirectionalLight(0xffffff, 1.6);
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
       dirLight.position.set(15, 30, 20);
       dirLight.castShadow = true;
       dirLight.shadow.mapSize.width = 1024;
       dirLight.shadow.mapSize.height = 1024;
       this.scene.add(dirLight);
 
-      // Cyan PointLight for Player half (Bottom, +Z)
-      const blueLight = new THREE.PointLight(0x00e5ff, 3.8, 40);
+      // Balanced Cyan PointLight for Player half (Bottom, +Z)
+      const blueLight = new THREE.PointLight(0x00b8d4, 1.7, 36);
       blueLight.position.set(0, 8, 10);
       this.scene.add(blueLight);
 
-      // Red PointLight for Enemy half (Top, -Z)
-      const redLight = new THREE.PointLight(0xff3366, 3.8, 40);
+      // Balanced Magenta PointLight for Enemy half (Top, -Z)
+      const redLight = new THREE.PointLight(0xff3366, 1.9, 36);
       redLight.position.set(0, 8, -10);
       this.scene.add(redLight);
 
       // Amber Accent Light for Center High Ground
-      const centerLight = new THREE.PointLight(0xfbbf24, 2.6, 30);
+      const centerLight = new THREE.PointLight(0xfbbf24, 1.8, 28);
       centerLight.position.set(0, 6, 0);
       this.scene.add(centerLight);
     }
@@ -1965,6 +2037,7 @@ class HexBastionGame {
       this.inspectStatRecast.style.color = '#94a3b8';
     }
   }
+
 
 
 
@@ -2585,6 +2658,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -2882,6 +2956,7 @@ class HexBastionGame {
 
 
 
+
   // ================= 3D HEX PILLARS GENERATION (TRUE ELEVATION) =================
   build3DGrid() {
     if (!this.scene || !window.THREE) return;
@@ -3140,7 +3215,8 @@ class HexBastionGame {
     texture.minFilter = THREE.LinearFilter;
     const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
     const sprite = new THREE.Sprite(spriteMat);
-    sprite.scale.set(2.5, 0.89, 1.0);
+    const lScale = UNIT_VISUAL_CONFIG.label.scale;
+    sprite.scale.set(lScale[0], lScale[1], lScale[2]);
 
     const badge = { sprite, texture, canvas, ctx };
     sprite.userData = { isBadge: true, unitKey: unit.key };
@@ -3157,24 +3233,36 @@ class HexBastionGame {
   updateUnitMeshColor(group, newOwner) {
     if (!group || !group.userData) return;
     const isPlayer = (newOwner === this.myTeam);
-    const teamColor = isPlayer ? 0x0284c7 : 0xbe123c;
-    const glowColor = isPlayer ? 0x00e5ff : 0xff3366;
+    const pal = UNIT_VISUAL_CONFIG.teamPalettes[isPlayer ? 'ally' : 'enemy'];
 
     if (group.userData.baseMat) {
-      group.userData.baseMat.emissive.setHex(teamColor);
+      group.userData.baseMat.color.setHex(pal.armorDark);
+      group.userData.baseMat.emissive.setHex(pal.emissiveTint);
     }
-    if (group.userData.armorMat) {
-      group.userData.armorMat.emissive.setHex(teamColor);
+    if (group.userData.armorDarkMat) {
+      group.userData.armorDarkMat.color.setHex(pal.armorDark);
+      group.userData.armorDarkMat.emissive.setHex(pal.emissiveTint);
+    }
+    if (group.userData.armorMidMat) {
+      group.userData.armorMidMat.color.setHex(pal.armorMid);
+      group.userData.armorMidMat.emissive.setHex(pal.emissiveTint);
+    }
+    if (group.userData.armorLightMat) {
+      group.userData.armorLightMat.color.setHex(pal.armorLight);
+      group.userData.armorLightMat.emissive.setHex(pal.emissiveTint);
+    }
+    if (group.userData.rimMat) {
+      group.userData.rimMat.color.setHex(pal.rimColor);
     }
     if (group.userData.glowMat) {
-      group.userData.glowMat.color.setHex(glowColor);
-      group.userData.glowMat.emissive.setHex(glowColor);
+      group.userData.glowMat.color.setHex(pal.seamGlow);
+      group.userData.glowMat.emissive.setHex(pal.seamGlow);
     }
     if (group.userData.ringMat) {
-      group.userData.ringMat.color.setHex(glowColor);
+      group.userData.ringMat.color.setHex(pal.seamGlow);
     }
     if (group.userData.arrowMat) {
-      group.userData.arrowMat.color.setHex(glowColor);
+      group.userData.arrowMat.color.setHex(pal.seamGlow);
     }
     group.userData.isPlayer = isPlayer;
 
@@ -3187,55 +3275,78 @@ class HexBastionGame {
   createUnitMesh3D(unit) {
     const group = new THREE.Group();
     const isPlayer = (unit.owner === this.myTeam);
-    const teamColor = isPlayer ? 0x0284c7 : 0xbe123c;
-    const glowColor = isPlayer ? 0x00e5ff : 0xff3366;
+    const pal = UNIT_VISUAL_CONFIG.teamPalettes[isPlayer ? 'ally' : 'enemy'];
+    const visualPreset = UNIT_VISUAL_CONFIG.units[unit.id] || UNIT_VISUAL_CONFIG.units.ARROW;
+    const teamColor = pal.emissiveTint;
+    const glowColor = pal.seamGlow;
 
-    const baseMat = new THREE.MeshStandardMaterial({
-      color: 0x0b1329,
-      emissive: teamColor,
-      emissiveIntensity: 0.45,
-      metalness: 0.9,
-      roughness: 0.2
+    // 3-step equal-luminance armor shading (prevents cyan white blow-out, preserves crisp facets)
+    const armorDarkMat = new THREE.MeshStandardMaterial({
+      color: pal.armorDark,
+      emissive: pal.emissiveTint,
+      emissiveIntensity: 0.15,
+      metalness: 0.45,
+      roughness: 0.58
     });
+    const armorMidMat = new THREE.MeshStandardMaterial({
+      color: pal.armorMid,
+      emissive: pal.emissiveTint,
+      emissiveIntensity: 0.18,
+      metalness: 0.45,
+      roughness: 0.52
+    });
+    const armorLightMat = new THREE.MeshStandardMaterial({
+      color: pal.armorLight,
+      emissive: pal.emissiveTint,
+      emissiveIntensity: 0.2,
+      metalness: 0.4,
+      roughness: 0.45
+    });
+    const baseMat = armorDarkMat;
 
     const glowMat = new THREE.MeshStandardMaterial({
       color: glowColor,
       emissive: glowColor,
-      emissiveIntensity: 0.95,
-      metalness: 0.5,
-      roughness: 0.1
+      emissiveIntensity: 0.85,
+      metalness: 0.3,
+      roughness: 0.2
     });
 
+    // Brighter contour edge line material (brighter than dark armor body!)
+    const rimMat = new THREE.LineBasicMaterial({ color: pal.rimColor, transparent: true, opacity: 0.92 });
+
     // 1. Ground Drop Shadow + Glowing Float Pedestal + Neon Ring
-    const shadowGeom = new THREE.CircleGeometry(0.98, 24);
+    const shadowGeom = new THREE.CircleGeometry(1.02, 24);
     shadowGeom.rotateX(-Math.PI / 2);
-    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false });
+    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.65, depthWrite: false });
     const shadowMesh = new THREE.Mesh(shadowGeom, shadowMat);
     shadowMesh.position.y = 0.02;
     group.add(shadowMesh);
 
-    const outlineMat = new THREE.MeshBasicMaterial({ color: 0x020617, side: THREE.BackSide });
-    const addWithOutline = (mesh, outlineScale = 1.08) => {
+    const addPart = (mesh, addRim = true) => {
       group.add(mesh);
-      const outMesh = new THREE.Mesh(mesh.geometry, outlineMat);
-      outMesh.position.copy(mesh.position);
-      outMesh.rotation.copy(mesh.rotation);
-      outMesh.scale.copy(mesh.scale).multiplyScalar(outlineScale);
-      group.add(outMesh);
+      if (addRim) {
+        const edges = new THREE.EdgesGeometry(mesh.geometry, 25);
+        const line = new THREE.LineSegments(edges, rimMat);
+        line.position.copy(mesh.position);
+        line.rotation.copy(mesh.rotation);
+        line.scale.copy(mesh.scale);
+        group.add(line);
+      }
       return mesh;
     };
 
-    const baseGeom = new THREE.CylinderGeometry(0.74, 0.84, 0.18, 6);
-    const baseMesh = new THREE.Mesh(baseGeom, baseMat);
-    baseMesh.position.y = 0.15;
+    const baseGeom = new THREE.CylinderGeometry(0.76, 0.86, 0.16, 6);
+    const baseMesh = new THREE.Mesh(baseGeom, armorDarkMat);
+    baseMesh.position.y = 0.14;
     baseMesh.castShadow = true;
     baseMesh.receiveShadow = true;
-    addWithOutline(baseMesh, 1.07);
+    addPart(baseMesh, true);
 
     // Bright Glowing Neon Float Ring around Base
-    const ringGeom = new THREE.RingGeometry(0.84, 1.02, 24);
+    const ringGeom = new THREE.RingGeometry(0.86, 1.04, 24);
     ringGeom.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({ color: glowColor, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+    const ringMat = new THREE.MeshBasicMaterial({ color: glowColor, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
     const ringMesh = new THREE.Mesh(ringGeom, ringMat);
     ringMesh.position.y = 0.05;
     group.add(ringMesh);
@@ -3262,201 +3373,220 @@ class HexBastionGame {
     group.userData.cooldownCtx = cdCtx;
     group.userData.cooldownTexture = cdTexture;
 
-    // Large High-Brightness Attack Direction Marker (Outer Team Chevron + Inner White Core)
+    // Unmistakable Direction Markers:
+    // (A) Protruding Front Prow Arrow (-Z) outside the ring so it's visible even when facing away
     const arrowShape = new THREE.Shape();
-    arrowShape.moveTo(0, 1.18);
-    arrowShape.lineTo(-0.48, 0.22);
-    arrowShape.lineTo(-0.18, 0.22);
-    arrowShape.lineTo(-0.18, -0.58);
-    arrowShape.lineTo(0.18, -0.58);
-    arrowShape.lineTo(0.18, 0.22);
-    arrowShape.lineTo(0.48, 0.22);
+    arrowShape.moveTo(0, 1.32);
+    arrowShape.lineTo(-0.48, 0.45);
+    arrowShape.lineTo(-0.16, 0.45);
+    arrowShape.lineTo(-0.16, -0.15);
+    arrowShape.lineTo(0.16, -0.15);
+    arrowShape.lineTo(0.16, 0.45);
+    arrowShape.lineTo(0.48, 0.45);
     arrowShape.closePath();
     const arrowGeom = new THREE.ShapeGeometry(arrowShape);
     arrowGeom.rotateX(-Math.PI / 2);
     const arrowMat = new THREE.MeshBasicMaterial({ color: glowColor, side: THREE.DoubleSide, transparent: true, opacity: 0.96 });
     const dirArrowMesh = new THREE.Mesh(arrowGeom, arrowMat);
-    dirArrowMesh.position.set(0, 0.08, -0.45);
+    dirArrowMesh.position.set(0, 0.085, -0.45);
     group.add(dirArrowMesh);
 
     const innerArrowGeom = new THREE.ShapeGeometry(arrowShape);
     innerArrowGeom.rotateX(-Math.PI / 2);
-    const innerArrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+    const innerArrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
     const dirArrowInner = new THREE.Mesh(innerArrowGeom, innerArrowMat);
     dirArrowInner.scale.set(0.55, 1, 0.65);
-    dirArrowInner.position.set(0, 0.09, -0.5);
+    dirArrowInner.position.set(0, 0.095, -0.5);
     group.add(dirArrowInner);
 
-    let headHeight = 1.9;
-    const armorMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      emissive: teamColor,
-      emissiveIntensity: 0.22,
-      metalness: 0.78,
-      roughness: 0.28
+    // (B) Twin Side Flank Chevrons on Left/Right edges of the base ring (always visible on ally units facing North!)
+    const flankShape = new THREE.Shape();
+    flankShape.moveTo(0, 0.42);
+    flankShape.lineTo(-0.18, -0.12);
+    flankShape.lineTo(0, 0.02);
+    flankShape.lineTo(0.18, -0.12);
+    flankShape.closePath();
+    const flankGeom = new THREE.ShapeGeometry(flankShape);
+    flankGeom.rotateX(-Math.PI / 2);
+    [-0.95, 0.95].forEach(xSide => {
+      const fMesh = new THREE.Mesh(flankGeom, innerArrowMat);
+      fMesh.position.set(xSide, 0.1, -0.15);
+      group.add(fMesh);
     });
 
-    // 2. Unit-Specific Characterful Cyber Silhouettes (Head + Torso + Weapon + Team Seams)
+    // (C) Distinct Rear Stabilizer Fin (+Z) so front vs back is never confused
+    const rearFin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.28), armorDarkMat);
+    rearFin.position.set(0, 0.22, 0.72);
+    addPart(rearFin, true);
+
+    let headHeight = visualPreset.headHeight || 1.9;
+    const armorMat = armorMidMat;
+
+    // 2. Unit-Specific Characterful Cyber Silhouettes (3-Shade Facets + Bright Rim + Head/Torso/Weapon)
     switch (unit.id) {
       case 'ARROW': {
-        // Tall, slender winged ranger with large forward energy bow
-        headHeight = 2.25;
-        // Torso (tall slender tapered body)
-        const torsoGeom = new THREE.CylinderGeometry(0.24, 0.36, 1.05, 6);
-        const torsoMesh = new THREE.Mesh(torsoGeom, armorMat);
-        torsoMesh.position.y = 0.78;
+        // Tall, Slender Winged Ranger with Forward Energy Bow (H=2.35, slender W=0.82)
+        const skirtMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 0.48, 6), armorDarkMat);
+        skirtMesh.position.y = 0.46;
+        addPart(skirtMesh, true);
+
+        const torsoMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.72, 6), armorMidMat);
+        torsoMesh.position.y = 1.02;
         torsoMesh.castShadow = true;
-        addWithOutline(torsoMesh, 1.09);
+        addPart(torsoMesh, true);
 
         // Glowing chest/back vertical team seam line
-        const seamGeom = new THREE.BoxGeometry(0.1, 0.95, 0.56);
-        const seamMesh = new THREE.Mesh(seamGeom, glowMat);
-        seamMesh.position.y = 0.78;
+        const seamMesh = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.78, 0.48), glowMat);
+        seamMesh.position.y = 0.98;
         group.add(seamMesh);
 
-        // Head (crested ranger helm + glowing forward visor)
-        const headGeom = new THREE.ConeGeometry(0.24, 0.48, 6);
-        const headMesh = new THREE.Mesh(headGeom, armorMat);
-        headMesh.position.y = 1.56;
-        addWithOutline(headMesh, 1.1);
+        // Crested Ranger Helm + Forward Visor
+        const headMesh = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.48, 6), armorLightMat);
+        headMesh.position.y = 1.66;
+        addPart(headMesh, true);
 
-        const visorGeom = new THREE.BoxGeometry(0.3, 0.09, 0.22);
-        const visorMesh = new THREE.Mesh(visorGeom, glowMat);
-        visorMesh.position.set(0, 1.48, -0.16);
+        const visorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.2), glowMat);
+        visorMesh.position.set(0, 1.56, -0.15);
         group.add(visorMesh);
 
-        // Swept tall wing fins on shoulders
+        // Swept Tall Wing Fins (Slender silhouette!)
         [-1, 1].forEach(side => {
-          const wingGeom = new THREE.BoxGeometry(0.1, 0.95, 0.42);
-          const wingMesh = new THREE.Mesh(wingGeom, armorMat);
-          wingMesh.position.set(side * 0.46, 1.15, 0.14);
-          wingMesh.rotation.z = -side * 0.38;
-          wingMesh.rotation.x = 0.25;
-          addWithOutline(wingMesh, 1.1);
+          const wingMesh = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.02, 0.36), armorMidMat);
+          wingMesh.position.set(side * 0.42, 1.32, 0.14);
+          wingMesh.rotation.z = -side * 0.32;
+          wingMesh.rotation.x = 0.22;
+          addPart(wingMesh, true);
 
-          const tipGeom = new THREE.BoxGeometry(0.12, 0.88, 0.09);
-          const tipMesh = new THREE.Mesh(tipGeom, glowMat);
-          tipMesh.position.set(side * 0.52, 1.18, 0.28);
-          tipMesh.rotation.z = -side * 0.38;
-          tipMesh.rotation.x = 0.25;
+          const tipMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.92, 0.08), glowMat);
+          tipMesh.position.set(side * 0.47, 1.34, 0.26);
+          tipMesh.rotation.z = -side * 0.32;
+          tipMesh.rotation.x = 0.22;
           group.add(tipMesh);
         });
 
-        // Large forward-pointing Energy Bow + Arrow Shaft
-        const bowGeom = new THREE.TorusGeometry(0.62, 0.075, 6, 14, Math.PI * 1.1);
+        // Forward-aimed Energy Bow + Spear Arrow (unmistakably points forward -Z)
+        const bowGeom = new THREE.TorusGeometry(0.56, 0.065, 6, 14, Math.PI * 1.05);
         bowGeom.rotateX(Math.PI / 2);
-        bowGeom.rotateZ(Math.PI * 0.05);
         const bowMesh = new THREE.Mesh(bowGeom, glowMat);
-        bowMesh.position.set(0, 1.0, -0.32);
+        bowMesh.position.set(0, 1.08, -0.34);
         group.add(bowMesh);
 
-        const arrowShaftGeom = new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6);
-        arrowShaftGeom.rotateX(Math.PI / 2);
-        const arrowShaft = new THREE.Mesh(arrowShaftGeom, glowMat);
-        arrowShaft.position.set(0, 1.0, -0.68);
+        const arrowShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.05, 6), glowMat);
+        arrowShaft.rotation.x = Math.PI / 2;
+        arrowShaft.position.set(0, 1.08, -0.68);
         group.add(arrowShaft);
         break;
       }
       case 'TANK': {
-        // Wide, bulky armored juggernaut + giant front shield + twin pauldrons
-        headHeight = 1.95;
-        // Heavy Torso
-        const coreGeom = new THREE.BoxGeometry(1.02, 0.88, 0.86);
-        const coreMesh = new THREE.Mesh(coreGeom, armorMat);
-        coreMesh.position.y = 0.68;
-        coreMesh.castShadow = true;
-        addWithOutline(coreMesh, 1.07);
+        // Widest, Squat, Low Center of Gravity Defending Fortress Tank (W=1.68, H=1.48)
+        // Heavy Wide Treads Base
+        const treadMesh = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.32, 1.05), armorDarkMat);
+        treadMesh.position.set(0, 0.34, 0.04);
+        addPart(treadMesh, true);
 
-        // Glowing armor belt/seam
-        const beltGeom = new THREE.BoxGeometry(1.08, 0.12, 0.92);
-        const beltMesh = new THREE.Mesh(beltGeom, glowMat);
-        beltMesh.position.y = 0.55;
+        // Broad Squat Dreadnought Chest
+        const coreMesh = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.62, 0.84), armorMidMat);
+        coreMesh.position.set(0, 0.72, 0.08);
+        coreMesh.castShadow = true;
+        addPart(coreMesh, true);
+
+        // Glowing Armor Seam Belt
+        const beltMesh = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.1, 0.88), glowMat);
+        beltMesh.position.set(0, 0.64, 0.08);
         group.add(beltMesh);
 
-        // Heavy Twin Shoulder Pauldrons
+        // Massive Broad Shoulder Pauldrons (Widest silhouette!)
         [-1, 1].forEach(side => {
-          const pGeom = new THREE.BoxGeometry(0.42, 0.52, 0.68);
-          const pMesh = new THREE.Mesh(pGeom, armorMat);
-          pMesh.position.set(side * 0.68, 0.95, 0.04);
-          addWithOutline(pMesh, 1.09);
+          const pMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.76), armorLightMat);
+          pMesh.position.set(side * 0.74, 0.86, 0.06);
+          addPart(pMesh, true);
 
-          const pTrim = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.71), glowMat);
-          pTrim.position.set(side * 0.68, 1.08, 0.04);
+          const pTrim = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.79), glowMat);
+          pTrim.position.set(side * 0.74, 1.02, 0.06);
           group.add(pTrim);
         });
 
-        // Knight Helmet Head + T-Visor
-        const helmGeom = new THREE.CylinderGeometry(0.28, 0.32, 0.38, 6);
-        const helmMesh = new THREE.Mesh(helmGeom, armorMat);
-        helmMesh.position.set(0, 1.32, 0);
-        addWithOutline(helmMesh, 1.09);
+        // Low-set Knight Helm tucked behind Shield + T-Visor
+        const helmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.34, 6), armorLightMat);
+        helmMesh.position.set(0, 1.18, 0.04);
+        addPart(helmMesh, true);
 
-        const tVisor = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.11, 0.24), glowMat);
-        tVisor.position.set(0, 1.3, -0.2);
+        const tVisor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.24), glowMat);
+        tVisor.position.set(0, 1.16, -0.15);
         group.add(tVisor);
 
-        // Massive Curved Riot Shield in Front
-        const shieldGeom = new THREE.CylinderGeometry(0.84, 0.88, 1.18, 6, 1, false, 0, Math.PI);
-        const shieldMesh = new THREE.Mesh(shieldGeom, armorMat);
-        shieldMesh.position.set(0, 0.74, -0.32);
-        shieldMesh.rotation.y = Math.PI;
-        shieldMesh.castShadow = true;
-        addWithOutline(shieldMesh, 1.06);
+        // Giant Wide Front Bulwark Riot Shield (Standing in front to protect!)
+        const shieldMain = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.06, 0.22), armorLightMat);
+        shieldMain.position.set(0, 0.72, -0.52);
+        shieldMain.castShadow = true;
+        addPart(shieldMain, true);
 
-        // Glowing Shield Crest (Cross)
-        const crestV = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.85, 0.14), glowMat);
-        crestV.position.set(0, 0.74, -0.96);
+        // Angled Side Shield Wings for curved tank bulwark silhouette
+        [-1, 1].forEach(side => {
+          const wingShield = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.96, 0.2), armorMidMat);
+          wingShield.position.set(side * 0.82, 0.7, -0.38);
+          wingShield.rotation.y = side * 0.55;
+          addPart(wingShield, true);
+        });
+
+        // Bold Glowing Shield Crest (Cross) on Front Face
+        const crestV = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.78, 0.12), glowMat);
+        crestV.position.set(0, 0.72, -0.64);
         group.add(crestV);
-        const crestH = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.14), glowMat);
-        crestH.position.set(0, 0.82, -0.94);
+        const crestH = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 0.12), glowMat);
+        crestH.position.set(0, 0.82, -0.64);
         group.add(crestH);
         break;
       }
       case 'SNIPER': {
-        // Low, wide & long heavy sniper railgun with thick barrel & glowing accelerator lines
-        headHeight = 1.55;
-        // Low Wide Gun-Carriage Torso
-        const podGeom = new THREE.BoxGeometry(0.92, 0.44, 1.08);
-        const podMesh = new THREE.Mesh(podGeom, armorMat);
-        podMesh.position.set(0, 0.44, 0.12);
-        podMesh.castShadow = true;
-        addWithOutline(podMesh, 1.08);
+        // Lowest, Longest Horizontal Sniper Railgun (H=1.15, L=2.15)
+        const baseCarriage = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.26, 1.18), armorDarkMat);
+        baseCarriage.position.set(0, 0.32, 0.12);
+        addPart(baseCarriage, true);
+
+        const hullMesh = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.28, 1.02), armorMidMat);
+        hullMesh.position.set(0, 0.52, 0.14);
+        hullMesh.castShadow = true;
+        addPart(hullMesh, true);
 
         // Glowing Side Flank Seam Lines
-        [-0.48, 0.48].forEach(xOff => {
-          const sideGlow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.98), glowMat);
-          sideGlow.position.set(xOff, 0.46, 0.12);
+        [-0.44, 0.44].forEach(xOff => {
+          const sideGlow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.96), glowMat);
+          sideGlow.position.set(xOff, 0.52, 0.14);
           group.add(sideGlow);
         });
 
-        // Compact Head Sensor Turret + Cyclops Lens
-        const turretGeom = new THREE.BoxGeometry(0.42, 0.28, 0.44);
-        const turretMesh = new THREE.Mesh(turretGeom, armorMat);
-        turretMesh.position.set(0, 0.82, 0.2);
-        addWithOutline(turretMesh, 1.1);
+        // Compact Low Sensor Head + Glowing Cyclops Lens
+        const turretMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.44), armorLightMat);
+        turretMesh.position.set(0, 0.78, 0.24);
+        addPart(turretMesh, true);
 
-        const lensMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.16, 8), glowMat);
+        const lensMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.16, 8), glowMat);
         lensMesh.rotation.x = Math.PI / 2;
-        lensMesh.position.set(0, 0.82, -0.04);
+        lensMesh.position.set(0, 0.78, 0.0);
         group.add(lensMesh);
 
-        // Thick Long Horizontal Railgun Barrel
-        const barrelBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 1.88), armorMat);
-        barrelBody.position.set(0, 0.62, -0.58);
-        addWithOutline(barrelBody, 1.09);
+        // Massive Thick Long Horizontal Railgun Barrel
+        const barrelBody = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 1.98), armorMidMat);
+        barrelBody.position.set(0, 0.58, -0.58);
+        addPart(barrelBody, true);
+
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 1.88), armorLightMat);
+        topRail.position.set(0, 0.73, -0.58);
+        addPart(topRail, true);
 
         // Glowing Twin Accelerator Rails along Barrel
-        [-0.17, 0.17].forEach(xOff => {
-          const railGlow = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 1.92), glowMat);
-          railGlow.position.set(xOff, 0.62, -0.6);
+        [-0.19, 0.19].forEach(xOff => {
+          const railGlow = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 1.98), glowMat);
+          railGlow.position.set(xOff, 0.58, -0.58);
           group.add(railGlow);
         });
 
         // 3 Glowing Muzzle Rings
-        [-0.55, -0.95, -1.35].forEach(zOffset => {
+        [-0.55, -0.98, -1.42].forEach(zOffset => {
           const cGeom = new THREE.TorusGeometry(0.24, 0.05, 6, 12);
           const coil = new THREE.Mesh(cGeom, glowMat);
-          coil.position.set(0, 0.62, zOffset);
+          coil.position.set(0, 0.58, zOffset);
           group.add(coil);
         });
         break;
@@ -3534,10 +3664,8 @@ class HexBastionGame {
       }
     }
 
-    // 3. Floating 3D Billboard Head Badge (Always faces camera with unit symbol & name)
+    // 3. Floating 3D Billboard Head Badge (Added to scene separately in syncUnits3D so it sits front-lower-right without covering unit body!)
     const badgeObj = this.createBillboardBadge(unit, isPlayer);
-    badgeObj.sprite.position.y = headHeight + 0.35;
-    group.add(badgeObj.sprite);
 
     // 4. Transparent 3D Unit Hitbox Collider (generous within hex bounds without protruding into neighbor tiles)
     const hitBoxGeom = new THREE.CylinderGeometry(0.72, 0.72, headHeight + 0.15, 8);
@@ -3547,11 +3675,17 @@ class HexBastionGame {
     hitBoxMesh.userData = { isUnitHitBox: true, unitKey: unit.key };
     group.add(hitBoxMesh);
 
+    const uScale = visualPreset.scale || 1.0;
+    group.scale.set(uScale, uScale, uScale);
+
     group.userData = {
       unitKey: unit.key,
       glowMat,
       baseMat,
-      armorMat,
+      armorDarkMat,
+      armorMidMat,
+      armorLightMat,
+      rimMat,
       ringMat,
       ringMesh,
       arrowMat,
@@ -3579,6 +3713,9 @@ class HexBastionGame {
         group = this.createUnitMesh3D(unit);
         this.unit3DMeshes.set(unit.key, group);
         this.scene.add(group);
+        if (group.userData.badgeObj && group.userData.badgeObj.sprite) {
+          this.scene.add(group.userData.badgeObj.sprite);
+        }
       }
 
       const cell = this.grid.get(unit.key);
@@ -3695,11 +3832,26 @@ class HexBastionGame {
       const isEnemy = (unit.owner === this.enemyTeam);
       const isStealth = (isEnemy && this.enemyStealthTimer > 0) || (!isEnemy && this.stealthTimer > 0);
       group.visible = !isStealth;
+
+      // Position decoupled Name Label at front-bottom-right offset (never covers unit silhouette, clamped inside arena)
+      if (group.userData.badgeObj && group.userData.badgeObj.sprite) {
+        const sp = group.userData.badgeObj.sprite;
+        const lbl = UNIT_VISUAL_CONFIG.label;
+        sp.visible = !isStealth && (this.showUnitLabels !== false);
+        sp.position.set(
+          group.position.x + lbl.offsetX,
+          targetBaseY + lbl.offsetY,
+          Math.min(group.position.z + lbl.offsetZ, lbl.maxWorldZ)
+        );
+      }
     });
 
-    // Clean up dead unit meshes
+    // Clean up dead unit meshes & decoupled label sprites
     this.unit3DMeshes.forEach((mesh, key) => {
       if (!activeKeys.has(key)) {
+        if (mesh.userData && mesh.userData.badgeObj && mesh.userData.badgeObj.sprite) {
+          this.scene.remove(mesh.userData.badgeObj.sprite);
+        }
         this.scene.remove(mesh);
         this.unit3DMeshes.delete(key);
       }
@@ -3849,6 +4001,7 @@ class HexBastionGame {
       }
     }
   }
+
 
 
 
@@ -4575,6 +4728,7 @@ class HexBastionGame {
 
 
 
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -4647,6 +4801,7 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
 
 
 
@@ -4993,6 +5148,7 @@ class HexBastionGame {
       }
     }, 850);
   }
+
 
 
 
@@ -5441,6 +5597,7 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
 
 
 
@@ -6419,6 +6576,7 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
 
 
 
