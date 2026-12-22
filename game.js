@@ -517,51 +517,79 @@ const BUFF_CARDS_DB = [
 const UNIT_VISUAL_CONFIG = {
   teamPalettes: {
     ally: {
-      armorDark: 0x09131f,   // Pedestal / shadow base
-      armorMid: 0x11273d,    // Main body mid-tone cyan-slate
-      armorHeavy: 0x0a1c2e,  // Heavy parts (shoulders / shield / barrel)
-      armorLight: 0x1a3b59,  // Upper armor plate (matte, no white blow-out)
-      accent: 0x0284c7,      // Default same-hue accent
-      rimColor: 0x38bdf8,    // Brighter contour edge line
-      seamGlow: 0x00e5ff,    // Emissive team seam / visor / ring
-      emissiveTint: 0x051b2b // Subtle dark-cyan tint
+      rimColor: 0x38bdf8,     // Crisp Blue-Cyan contour edge
+      seamGlow: 0x00b8ff,     // Base ring & direction marker (Blue)
+      floorEmissive: 0x0369a1,// Subtle blue floor tint under ally unit
+      floorEdge: 0x38bdf8     // Blue floor border under ally unit
     },
     enemy: {
-      armorDark: 0x1a0b1e,   // Pedestal / shadow base
-      armorMid: 0x341638,    // Main body mid-tone magenta-slate
-      armorHeavy: 0x240c26,  // Heavy parts
-      armorLight: 0x4b204d,  // Upper highlight armor plate
-      accent: 0xdb2777,      // Default same-hue accent
-      rimColor: 0xfb7185,    // Brighter contour edge line
-      seamGlow: 0xff3366,    // Emissive team seam / visor / ring
-      emissiveTint: 0x2b0718 // Subtle dark-magenta tint
+      rimColor: 0xff4d6d,     // Crisp Crimson-Red contour edge
+      seamGlow: 0xff2a55,     // Base ring & direction marker (Red)
+      floorEmissive: 0x991b1b,// Subtle red floor tint under enemy unit
+      floorEdge: 0xfb7185     // Red floor border under enemy unit
     }
   },
-  // Extensible per-unit multi-shade + same-hue accent color definitions
-  unitPalettes: {
+  // Character-specific color palettes (shared by both ally & enemy; team is shown on rim/base/floor)
+  characterPalettes: {
     ARROW: {
-      ally:  { armorDark: 0x081520, armorMid: 0x113244, armorHeavy: 0x0b2230, armorLight: 0x184861, accent: 0x38bdf8, rimColor: 0x7dd3fc, seamGlow: 0x00e5ff },
-      enemy: { armorDark: 0x1c0b1a, armorMid: 0x3b1530, armorHeavy: 0x260c20, armorLight: 0x541f46, accent: 0xf472b6, rimColor: 0xf9a8d4, seamGlow: 0xff3366 }
+      // Sky Blue / Light Blue (agile winged archer)
+      armorDark: 0x0c4a6e,
+      armorHeavy: 0x0284c7,
+      armorMid: 0x38bdf8,
+      armorLight: 0x7dd3fc,
+      accent: 0xe0f2fe,
+      detailGlow: 0x38bdf8,
+      emissiveTint: 0x082f49
     },
     SNIPER: {
-      ally:  { armorDark: 0x071022, armorMid: 0x172554, armorHeavy: 0x1e3a8a, armorLight: 0x1d4ed8, accent: 0x3b82f6, rimColor: 0x93c5fd, seamGlow: 0x00d8ff },
-      enemy: { armorDark: 0x1f080a, armorMid: 0x450a0a, armorHeavy: 0x7f1d1d, armorLight: 0x991b1b, accent: 0xef4444, rimColor: 0xfca5a5, seamGlow: 0xff2a6d }
+      // Deep Navy Blue & Steel Gray (heavy railgun)
+      armorDark: 0x1e293b,
+      armorHeavy: 0x1e3a8a,
+      armorMid: 0x334155,
+      armorLight: 0x475569,
+      accent: 0x2563eb,
+      detailGlow: 0x60a5fa,
+      emissiveTint: 0x0f172a
     },
     TANK: {
-      ally:  { armorDark: 0x07171f, armorMid: 0x0f2d38, armorHeavy: 0x081b2c, armorLight: 0x16414f, accent: 0x0d5c63, rimColor: 0x2dd4bf, seamGlow: 0x00e5ff },
-      enemy: { armorDark: 0x1c0811, armorMid: 0x381220, armorHeavy: 0x210913, armorLight: 0x521b30, accent: 0x881337, rimColor: 0xfda4af, seamGlow: 0xff3366 }
+      // Dark Steel & Iron Navy + Silver Crest (heavy fortress)
+      armorDark: 0x0f172a,
+      armorHeavy: 0x172554,
+      armorMid: 0x1e293b,
+      armorLight: 0x334155,
+      accent: 0x94a3b8,
+      detailGlow: 0xcbd5e1,
+      emissiveTint: 0x090d16
     },
     SPREAD: {
-      ally:  { armorDark: 0x042f2e, armorMid: 0x115e59, armorHeavy: 0x134e4a, armorLight: 0x0f766e, accent: 0x14b8a6, rimColor: 0x5eead4, seamGlow: 0x2dd4bf },
-      enemy: { armorDark: 0x2b0918, armorMid: 0x500724, armorHeavy: 0x831843, armorLight: 0x9d174d, accent: 0xf43f5e, rimColor: 0xfda4af, seamGlow: 0xfb7185 }
+      // Forest / Emerald Green (distinct from Arrow's sky blue)
+      armorDark: 0x064e3b,
+      armorHeavy: 0x047857,
+      armorMid: 0x059669,
+      armorLight: 0x10b981,
+      accent: 0x34d399,
+      detailGlow: 0x6ee7b7,
+      emissiveTint: 0x022c22
     },
     REFLECTOR: {
-      ally:  { armorDark: 0x0f172a, armorMid: 0x1e293b, armorHeavy: 0x0c2440, armorLight: 0x0284c7, accent: 0x38bdf8, rimColor: 0xbae6fd, seamGlow: 0x7dd3fc },
-      enemy: { armorDark: 0x240b2e, armorMid: 0x3b0764, armorHeavy: 0x4a044e, armorLight: 0xa21caf, accent: 0xe879f9, rimColor: 0xf5d0fe, seamGlow: 0xf0abfc }
+      // Bright Silver / Platinum Mirror
+      armorDark: 0x475569,
+      armorHeavy: 0x64748b,
+      armorMid: 0x94a3b8,
+      armorLight: 0xcbd5e1,
+      accent: 0xe2e8f0,
+      detailGlow: 0xf8fafc,
+      emissiveTint: 0x1e293b
     },
     DISRUPTOR: {
-      ally:  { armorDark: 0x0f1035, armorMid: 0x1e1b4b, armorHeavy: 0x312e81, armorLight: 0x3730a3, accent: 0x6366f1, rimColor: 0xa5b4fc, seamGlow: 0x00e5ff },
-      enemy: { armorDark: 0x21082e, armorMid: 0x3b0764, armorHeavy: 0x581c87, armorLight: 0x6b21a8, accent: 0xa855f7, rimColor: 0xd8b4fe, seamGlow: 0xff3366 }
+      // Vivid Violet / Purple (electromagnetic disruptor)
+      armorDark: 0x3b0764,
+      armorHeavy: 0x581c87,
+      armorMid: 0x7e22ce,
+      armorLight: 0x9333ea,
+      accent: 0xc084fc,
+      detailGlow: 0xd8b4fe,
+      emissiveTint: 0x2e1065
     }
   },
   selectionHighlight: {
@@ -2305,6 +2333,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Match Setup Modal & P2P Setup =================
   initSetupModal() {
     this.modeOptCpu.addEventListener('click', () => {
@@ -2931,6 +2960,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -3239,6 +3269,7 @@ class HexBastionGame {
 
 
 
+
   // ================= 3D HEX PILLARS GENERATION (TRUE ELEVATION) =================
   build3DGrid() {
     if (!this.scene || !window.THREE) return;
@@ -3514,11 +3545,11 @@ class HexBastionGame {
 
   getUnitVisualPalette(unitId, isPlayer) {
     const side = isPlayer ? 'ally' : 'enemy';
-    const basePal = UNIT_VISUAL_CONFIG.teamPalettes[side];
-    const unitPal = (UNIT_VISUAL_CONFIG.unitPalettes && UNIT_VISUAL_CONFIG.unitPalettes[unitId])
-      ? UNIT_VISUAL_CONFIG.unitPalettes[unitId][side]
-      : null;
-    return Object.assign({}, basePal, unitPal || {});
+    const teamPal = UNIT_VISUAL_CONFIG.teamPalettes[side];
+    const charPal = (UNIT_VISUAL_CONFIG.characterPalettes && UNIT_VISUAL_CONFIG.characterPalettes[unitId])
+      ? UNIT_VISUAL_CONFIG.characterPalettes[unitId]
+      : UNIT_VISUAL_CONFIG.characterPalettes.ARROW;
+    return Object.assign({}, teamPal, charPal);
   }
 
   updateUnitMeshColor(group, newOwner) {
@@ -3526,36 +3557,8 @@ class HexBastionGame {
     const isPlayer = (newOwner === this.myTeam);
     const pal = this.getUnitVisualPalette(group.userData.unitId || 'ARROW', isPlayer);
 
-    if (group.userData.baseMat) {
-      group.userData.baseMat.color.setHex(pal.armorDark);
-      group.userData.baseMat.emissive.setHex(pal.emissiveTint);
-    }
-    if (group.userData.armorDarkMat) {
-      group.userData.armorDarkMat.color.setHex(pal.armorDark);
-      group.userData.armorDarkMat.emissive.setHex(pal.emissiveTint);
-    }
-    if (group.userData.armorMidMat) {
-      group.userData.armorMidMat.color.setHex(pal.armorMid);
-      group.userData.armorMidMat.emissive.setHex(pal.emissiveTint);
-    }
-    if (group.userData.armorHeavyMat) {
-      group.userData.armorHeavyMat.color.setHex(pal.armorHeavy || pal.armorDark);
-      group.userData.armorHeavyMat.emissive.setHex(pal.emissiveTint);
-    }
-    if (group.userData.armorLightMat) {
-      group.userData.armorLightMat.color.setHex(pal.armorLight);
-      group.userData.armorLightMat.emissive.setHex(pal.emissiveTint);
-    }
-    if (group.userData.accentMat) {
-      group.userData.accentMat.color.setHex(pal.accent || pal.armorLight);
-      group.userData.accentMat.emissive.setHex(pal.accent || pal.emissiveTint);
-    }
     if (group.userData.rimMat) {
       group.userData.rimMat.color.setHex(pal.rimColor);
-    }
-    if (group.userData.glowMat) {
-      group.userData.glowMat.color.setHex(pal.seamGlow);
-      group.userData.glowMat.emissive.setHex(pal.seamGlow);
     }
     if (group.userData.ringMat) {
       group.userData.ringMat.color.setHex(pal.seamGlow);
@@ -3579,56 +3582,57 @@ class HexBastionGame {
     const pal = this.getUnitVisualPalette(unit.id, isPlayer);
     const visualPreset = UNIT_VISUAL_CONFIG.units[unit.id] || UNIT_VISUAL_CONFIG.units.ARROW;
     const teamColor = pal.emissiveTint;
-    const glowColor = pal.seamGlow;
+    const glowColor = pal.seamGlow; // Team color (Blue vs Red) for base ring & direction markers
+    const detailGlowColor = pal.detailGlow || pal.accent; // Character accent glow inside body
 
-    // 4-step matte-satin armor shading + per-unit accent (prevents specular white blow-out)
+    // 4-step matte-satin character armor shading + per-character accent (shared across ally & enemy)
     const armorDarkMat = new THREE.MeshStandardMaterial({
       color: pal.armorDark,
       emissive: pal.emissiveTint,
-      emissiveIntensity: 0.06,
+      emissiveIntensity: 0.08,
       metalness: 0.2,
-      roughness: 0.86
+      roughness: 0.84
     });
     const armorHeavyMat = new THREE.MeshStandardMaterial({
       color: pal.armorHeavy || pal.armorDark,
       emissive: pal.emissiveTint,
-      emissiveIntensity: 0.08,
+      emissiveIntensity: 0.1,
       metalness: 0.22,
-      roughness: 0.82
+      roughness: 0.8
     });
     const armorMidMat = new THREE.MeshStandardMaterial({
       color: pal.armorMid,
       emissive: pal.emissiveTint,
-      emissiveIntensity: 0.09,
+      emissiveIntensity: 0.12,
       metalness: 0.2,
-      roughness: 0.78
+      roughness: 0.76
     });
     const armorLightMat = new THREE.MeshStandardMaterial({
       color: pal.armorLight,
       emissive: pal.emissiveTint,
-      emissiveIntensity: 0.1,
+      emissiveIntensity: 0.14,
       metalness: 0.18,
-      roughness: 0.74
+      roughness: 0.72
     });
     const accentMat = new THREE.MeshStandardMaterial({
       color: pal.accent || pal.armorLight,
       emissive: pal.accent || pal.emissiveTint,
       emissiveIntensity: 0.22,
-      metalness: 0.18,
-      roughness: 0.62
+      metalness: 0.25,
+      roughness: 0.52
     });
     const baseMat = armorDarkMat;
 
     const glowMat = new THREE.MeshStandardMaterial({
-      color: glowColor,
-      emissive: glowColor,
-      emissiveIntensity: 0.62,
+      color: detailGlowColor,
+      emissive: detailGlowColor,
+      emissiveIntensity: 0.55,
       metalness: 0.2,
-      roughness: 0.35
+      roughness: 0.38
     });
 
-    // Brighter contour edge line material (brighter than dark armor body!)
-    const rimMat = new THREE.LineBasicMaterial({ color: pal.rimColor, transparent: true, opacity: 0.92 });
+    // Crisp team-colored contour edge line (Blue for ally, Red for enemy)
+    const rimMat = new THREE.LineBasicMaterial({ color: pal.rimColor, transparent: true, opacity: 1.0 });
 
     // 1. Ground Drop Shadow + Glowing Float Pedestal + Neon Ring
     const shadowGeom = new THREE.CircleGeometry(1.02, 24);
@@ -3658,10 +3662,10 @@ class HexBastionGame {
     baseMesh.receiveShadow = true;
     addPart(baseMesh, true);
 
-    // Bright Glowing Neon Float Ring around Base
-    const ringGeom = new THREE.RingGeometry(0.86, 1.04, 24);
+    // Bright Glowing Team Ring around Base (fits cleanly inside hex bounds)
+    const ringGeom = new THREE.RingGeometry(0.76, 0.94, 6);
     ringGeom.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({ color: glowColor, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+    const ringMat = new THREE.MeshBasicMaterial({ color: glowColor, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
     const ringMesh = new THREE.Mesh(ringGeom, ringMat);
     ringMesh.position.y = 0.05;
     group.add(ringMesh);
@@ -4292,7 +4296,7 @@ class HexBastionGame {
       const sBaseY = cell ? (cell.topY || 0.3) : 0.3;
 
       if (!this.selectedUnitRing3D) {
-        const ringG = new THREE.RingGeometry(0.88, 1.18, 32);
+        const ringG = new THREE.RingGeometry(0.74, 0.90, 6);
         ringG.rotateX(-Math.PI / 2);
         const ringM = new THREE.MeshBasicMaterial({
           color: selCfg.color,
@@ -4305,8 +4309,8 @@ class HexBastionGame {
       }
       this.selectedUnitRing3D.visible = true;
       this.selectedUnitRing3D.position.set(wPos.x, sBaseY + 0.07, wPos.z);
-      this.selectedUnitRing3D.rotation.y += dt * 2.4;
-      const pulse = 1.02 + Math.sin(performance.now() * 0.008) * 0.1;
+      this.selectedUnitRing3D.rotation.y += dt * 1.8;
+      const pulse = 1.0 + Math.sin(performance.now() * 0.008) * 0.04;
       this.selectedUnitRing3D.scale.set(pulse, pulse, pulse);
     } else if (this.selectedUnitRing3D) {
       this.selectedUnitRing3D.visible = false;
@@ -4337,7 +4341,8 @@ class HexBastionGame {
     this.hexPillarMeshes.forEach(mesh => {
       const key = mesh.userData.key;
       const isHover = (this.hoverHexKey === key);
-      const isSelectedCell = (this.selectedBoardUnitKey === key || activeUnitKey === key);
+      const unitOnCell = this.units.get(key);
+      const isSelectedCell = (this.selectedBoardUnitKey === key && !!unitOnCell) || (activeUnitKey === key);
       const isMoveTarget = this.validMoveHexes.includes(key);
       const isAttackTarget = (this.isCtbMode() && this.ctbAttackZoneKeys && this.ctbAttackZoneKeys.includes(key));
       const isBoostPad = (mesh.userData.gimmick === 'BOOST_PAD');
@@ -4349,25 +4354,42 @@ class HexBastionGame {
       let targetEdgeColor = mesh.userData.defaultEdgeColor || 0x1e3a8a;
 
       if (isAttackTarget) {
-        targetLift = isHover ? 0.26 : (0.14 + Math.sin(time * 7.0) * 0.06);
+        targetLift = isHover ? 0.24 : (0.14 + Math.sin(time * 7.0) * 0.06);
         targetEmissive = isHover ? 0xf87171 : 0xef4444;
-        targetIntensity = isHover ? 1.15 : 0.85;
+        targetIntensity = isHover ? 1.1 : 0.82;
         targetEdgeColor = isHover ? selCfg.edgeColor : 0xf97316;
       } else if (isSelectedCell) {
-        targetLift = 0.28 + 0.04 * blink;
+        targetLift = 0.26 + 0.04 * blink;
         targetEmissive = 0xd97706;
         targetIntensity = 0.95 + 0.35 * blink;
         targetEdgeColor = selCfg.edgeColor;
       } else if (isHover) {
-        targetLift = 0.25;
-        targetEmissive = isMoveTarget ? 0x84cc16 : 0xca8a04;
-        targetIntensity = 0.95;
-        targetEdgeColor = selCfg.edgeColor;
+        targetLift = 0.22;
+        if (unitOnCell) {
+          targetEmissive = 0xca8a04;
+          targetIntensity = 0.9;
+          targetEdgeColor = selCfg.edgeColor;
+        } else if (isMoveTarget) {
+          targetEmissive = 0x22c55e;
+          targetIntensity = 0.88;
+          targetEdgeColor = 0x86efac;
+        } else {
+          targetEmissive = 0x0284c7;
+          targetIntensity = 0.65;
+          targetEdgeColor = 0x38bdf8;
+        }
       } else if (isMoveTarget) {
         targetLift = 0.12 + Math.sin(time * 5.0) * 0.04;
         targetEmissive = 0x16a34a;
-        targetIntensity = 0.62;
+        targetIntensity = 0.65;
         targetEdgeColor = 0x4ade80;
+      } else if (unitOnCell) {
+        // Show team ownership clearly on the floor tile beneath every unit (Blue vs Red)
+        const isAllyUnit = (unitOnCell.owner === this.myTeam);
+        const tPal = UNIT_VISUAL_CONFIG.teamPalettes[isAllyUnit ? 'ally' : 'enemy'];
+        targetEmissive = tPal.floorEmissive;
+        targetIntensity = 0.6;
+        targetEdgeColor = tPal.floorEdge;
       } else if (isBoostPad) {
         targetEmissive = 0x7e22ce;
         targetIntensity = 0.55 + Math.sin(time * 4.0) * 0.15;
@@ -4430,6 +4452,7 @@ class HexBastionGame {
       }
     }
   }
+
 
 
 
@@ -5174,6 +5197,7 @@ class HexBastionGame {
 
 
 
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -5246,6 +5270,7 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
 
 
 
@@ -5616,6 +5641,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Rendering Loop =================
   render(currentTime) {
     const dt = (currentTime - this.lastTime) / 1000 || 0;
@@ -5768,23 +5794,12 @@ class HexBastionGame {
         const cell = this.grid.get(key);
         if (!cell) return;
         const pos = this.getHexScreenPos(cell.q, cell.r);
-        const isHover = (this.hoverHexKey === key);
-        const radius = isHover ? 15 : 13;
-        const cy = Math.min(pos.y, this.displayHeight - radius - 3);
 
         this.ctx.save();
-        this.ctx.beginPath();
-        this.ctx.arc(pos.x, cy, radius, 0, Math.PI * 2);
-        this.ctx.fillStyle = isHover ? 'rgba(74, 222, 128, 0.35)' : 'rgba(34, 197, 94, 0.22)';
-        this.ctx.fill();
-        this.ctx.lineWidth = isHover ? 3 : 2;
-        this.ctx.strokeStyle = `rgba(74, 222, 128, ${pulse})`;
-        this.ctx.stroke();
-
-        this.ctx.font = '13px sans-serif';
+        this.ctx.font = '11px sans-serif';
         this.ctx.textAlign = 'center';
         this.ctx.textBaseline = 'middle';
-        this.ctx.fillText('👣', pos.x, cy);
+        this.ctx.fillText('👣', pos.x, pos.y);
         this.ctx.restore();
       });
     }
@@ -5794,65 +5809,14 @@ class HexBastionGame {
         const cell = this.grid.get(key);
         if (!cell) return;
         const pos = this.getHexScreenPos(cell.q, cell.r);
-        const isHover = (this.hoverHexKey === key);
 
         this.ctx.save();
-        this.ctx.beginPath();
-        this.ctx.arc(pos.x, pos.y, isHover ? 19 : 16, 0, Math.PI * 2);
-        this.ctx.fillStyle = isHover ? 'rgba(239, 68, 68, 0.4)' : 'rgba(249, 115, 22, 0.25)';
-        this.ctx.fill();
-        this.ctx.lineWidth = isHover ? 3 : 2;
-        this.ctx.strokeStyle = `rgba(248, 113, 113, ${pulse})`;
-        this.ctx.stroke();
-
-        this.ctx.font = '14px sans-serif';
+        this.ctx.font = '12px sans-serif';
         this.ctx.textAlign = 'center';
         this.ctx.textBaseline = 'middle';
         this.ctx.fillText('🎯', pos.x, pos.y);
         this.ctx.restore();
       });
-    }
-
-    // Prominent Selection / Active Turn / Hover Ring (Distinct gold-lime double ring so it never blends with move hexes or team colors)
-    const activeU = (this.isCtbMode() && this.ctbEngine) ? this.ctbEngine.getActiveUnit() : null;
-    const activeKey = (activeU && activeU.alive) ? `${activeU.q},${activeU.r}` : null;
-    const highlightKeys = new Set();
-    if (this.selectedBoardUnitKey) highlightKeys.add(this.selectedBoardUnitKey);
-    if (activeKey) highlightKeys.add(activeKey);
-
-    highlightKeys.forEach(key => {
-      const cell = this.grid.get(key);
-      if (!cell) return;
-      const pos = this.getHexScreenPos(cell.q, cell.r);
-      const isSel = (key === this.selectedBoardUnitKey);
-      this.ctx.save();
-      this.ctx.beginPath();
-      this.ctx.arc(pos.x, pos.y, isSel ? 23 : 20, 0, Math.PI * 2);
-      this.ctx.lineWidth = isSel ? 3.5 : 2.5;
-      this.ctx.strokeStyle = `rgba(250, 204, 21, ${0.75 + 0.25 * Math.sin(performance.now() * 0.01)})`;
-      this.ctx.stroke();
-
-      this.ctx.beginPath();
-      this.ctx.arc(pos.x, pos.y, isSel ? 27 : 24, 0, Math.PI * 2);
-      this.ctx.lineWidth = 1.5;
-      this.ctx.setLineDash([5, 4]);
-      this.ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
-      this.ctx.stroke();
-      this.ctx.restore();
-    });
-
-    if (this.hoverHexKey && !highlightKeys.has(this.hoverHexKey)) {
-      const hCell = this.grid.get(this.hoverHexKey);
-      if (hCell) {
-        const pos = this.getHexScreenPos(hCell.q, hCell.r);
-        this.ctx.save();
-        this.ctx.beginPath();
-        this.ctx.arc(pos.x, pos.y, 19, 0, Math.PI * 2);
-        this.ctx.lineWidth = 2.5;
-        this.ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
-        this.ctx.stroke();
-        this.ctx.restore();
-      }
     }
   }
 
@@ -6117,6 +6081,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Event Listeners =================
   initEventListeners() {
     window.addEventListener('resize', () => this.initCanvas());
@@ -6275,9 +6240,12 @@ class HexBastionGame {
       }
     };
 
-    // Mouse Move (Hover detection)
+    // Mouse Move (Hover detection) & Leave cleanup
     this.canvas.addEventListener('mousemove', (e) => {
       updateMousePos(e);
+    });
+    this.canvas.addEventListener('mouseleave', () => {
+      this.hoverHexKey = null;
     });
 
     // Mouse Wheel for Camera Zoom (Gentle Zoom)
@@ -6792,6 +6760,7 @@ class HexBastionGame {
     } else {
       this.selectedBoardUnitKey = null;
     }
+    this.hoverHexKey = null;
 
     // Update Core HP HUD
     this.playerHp = this.ctbEngine.cores[myCtbTeam].hp;
@@ -7233,6 +7202,7 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
 
 
 

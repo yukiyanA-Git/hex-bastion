@@ -241,51 +241,79 @@ export const BUFF_CARDS_DB = [
 export const UNIT_VISUAL_CONFIG = {
   teamPalettes: {
     ally: {
-      armorDark: 0x09131f,   // Pedestal / shadow base
-      armorMid: 0x11273d,    // Main body mid-tone cyan-slate
-      armorHeavy: 0x0a1c2e,  // Heavy parts (shoulders / shield / barrel)
-      armorLight: 0x1a3b59,  // Upper armor plate (matte, no white blow-out)
-      accent: 0x0284c7,      // Default same-hue accent
-      rimColor: 0x38bdf8,    // Brighter contour edge line
-      seamGlow: 0x00e5ff,    // Emissive team seam / visor / ring
-      emissiveTint: 0x051b2b // Subtle dark-cyan tint
+      rimColor: 0x38bdf8,     // Crisp Blue-Cyan contour edge
+      seamGlow: 0x00b8ff,     // Base ring & direction marker (Blue)
+      floorEmissive: 0x0369a1,// Subtle blue floor tint under ally unit
+      floorEdge: 0x38bdf8     // Blue floor border under ally unit
     },
     enemy: {
-      armorDark: 0x1a0b1e,   // Pedestal / shadow base
-      armorMid: 0x341638,    // Main body mid-tone magenta-slate
-      armorHeavy: 0x240c26,  // Heavy parts
-      armorLight: 0x4b204d,  // Upper highlight armor plate
-      accent: 0xdb2777,      // Default same-hue accent
-      rimColor: 0xfb7185,    // Brighter contour edge line
-      seamGlow: 0xff3366,    // Emissive team seam / visor / ring
-      emissiveTint: 0x2b0718 // Subtle dark-magenta tint
+      rimColor: 0xff4d6d,     // Crisp Crimson-Red contour edge
+      seamGlow: 0xff2a55,     // Base ring & direction marker (Red)
+      floorEmissive: 0x991b1b,// Subtle red floor tint under enemy unit
+      floorEdge: 0xfb7185     // Red floor border under enemy unit
     }
   },
-  // Extensible per-unit multi-shade + same-hue accent color definitions
-  unitPalettes: {
+  // Character-specific color palettes (shared by both ally & enemy; team is shown on rim/base/floor)
+  characterPalettes: {
     ARROW: {
-      ally:  { armorDark: 0x081520, armorMid: 0x113244, armorHeavy: 0x0b2230, armorLight: 0x184861, accent: 0x38bdf8, rimColor: 0x7dd3fc, seamGlow: 0x00e5ff },
-      enemy: { armorDark: 0x1c0b1a, armorMid: 0x3b1530, armorHeavy: 0x260c20, armorLight: 0x541f46, accent: 0xf472b6, rimColor: 0xf9a8d4, seamGlow: 0xff3366 }
+      // Sky Blue / Light Blue (agile winged archer)
+      armorDark: 0x0c4a6e,
+      armorHeavy: 0x0284c7,
+      armorMid: 0x38bdf8,
+      armorLight: 0x7dd3fc,
+      accent: 0xe0f2fe,
+      detailGlow: 0x38bdf8,
+      emissiveTint: 0x082f49
     },
     SNIPER: {
-      ally:  { armorDark: 0x071022, armorMid: 0x172554, armorHeavy: 0x1e3a8a, armorLight: 0x1d4ed8, accent: 0x3b82f6, rimColor: 0x93c5fd, seamGlow: 0x00d8ff },
-      enemy: { armorDark: 0x1f080a, armorMid: 0x450a0a, armorHeavy: 0x7f1d1d, armorLight: 0x991b1b, accent: 0xef4444, rimColor: 0xfca5a5, seamGlow: 0xff2a6d }
+      // Deep Navy Blue & Steel Gray (heavy railgun)
+      armorDark: 0x1e293b,
+      armorHeavy: 0x1e3a8a,
+      armorMid: 0x334155,
+      armorLight: 0x475569,
+      accent: 0x2563eb,
+      detailGlow: 0x60a5fa,
+      emissiveTint: 0x0f172a
     },
     TANK: {
-      ally:  { armorDark: 0x07171f, armorMid: 0x0f2d38, armorHeavy: 0x081b2c, armorLight: 0x16414f, accent: 0x0d5c63, rimColor: 0x2dd4bf, seamGlow: 0x00e5ff },
-      enemy: { armorDark: 0x1c0811, armorMid: 0x381220, armorHeavy: 0x210913, armorLight: 0x521b30, accent: 0x881337, rimColor: 0xfda4af, seamGlow: 0xff3366 }
+      // Dark Steel & Iron Navy + Silver Crest (heavy fortress)
+      armorDark: 0x0f172a,
+      armorHeavy: 0x172554,
+      armorMid: 0x1e293b,
+      armorLight: 0x334155,
+      accent: 0x94a3b8,
+      detailGlow: 0xcbd5e1,
+      emissiveTint: 0x090d16
     },
     SPREAD: {
-      ally:  { armorDark: 0x042f2e, armorMid: 0x115e59, armorHeavy: 0x134e4a, armorLight: 0x0f766e, accent: 0x14b8a6, rimColor: 0x5eead4, seamGlow: 0x2dd4bf },
-      enemy: { armorDark: 0x2b0918, armorMid: 0x500724, armorHeavy: 0x831843, armorLight: 0x9d174d, accent: 0xf43f5e, rimColor: 0xfda4af, seamGlow: 0xfb7185 }
+      // Forest / Emerald Green (distinct from Arrow's sky blue)
+      armorDark: 0x064e3b,
+      armorHeavy: 0x047857,
+      armorMid: 0x059669,
+      armorLight: 0x10b981,
+      accent: 0x34d399,
+      detailGlow: 0x6ee7b7,
+      emissiveTint: 0x022c22
     },
     REFLECTOR: {
-      ally:  { armorDark: 0x0f172a, armorMid: 0x1e293b, armorHeavy: 0x0c2440, armorLight: 0x0284c7, accent: 0x38bdf8, rimColor: 0xbae6fd, seamGlow: 0x7dd3fc },
-      enemy: { armorDark: 0x240b2e, armorMid: 0x3b0764, armorHeavy: 0x4a044e, armorLight: 0xa21caf, accent: 0xe879f9, rimColor: 0xf5d0fe, seamGlow: 0xf0abfc }
+      // Bright Silver / Platinum Mirror
+      armorDark: 0x475569,
+      armorHeavy: 0x64748b,
+      armorMid: 0x94a3b8,
+      armorLight: 0xcbd5e1,
+      accent: 0xe2e8f0,
+      detailGlow: 0xf8fafc,
+      emissiveTint: 0x1e293b
     },
     DISRUPTOR: {
-      ally:  { armorDark: 0x0f1035, armorMid: 0x1e1b4b, armorHeavy: 0x312e81, armorLight: 0x3730a3, accent: 0x6366f1, rimColor: 0xa5b4fc, seamGlow: 0x00e5ff },
-      enemy: { armorDark: 0x21082e, armorMid: 0x3b0764, armorHeavy: 0x581c87, armorLight: 0x6b21a8, accent: 0xa855f7, rimColor: 0xd8b4fe, seamGlow: 0xff3366 }
+      // Vivid Violet / Purple (electromagnetic disruptor)
+      armorDark: 0x3b0764,
+      armorHeavy: 0x581c87,
+      armorMid: 0x7e22ce,
+      armorLight: 0x9333ea,
+      accent: 0xc084fc,
+      detailGlow: 0xd8b4fe,
+      emissiveTint: 0x2e1065
     }
   },
   selectionHighlight: {
