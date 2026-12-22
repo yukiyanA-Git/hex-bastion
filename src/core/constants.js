@@ -268,24 +268,24 @@ export const UNIT_VISUAL_CONFIG = {
       enemy: { armorDark: 0x1c0b1a, armorMid: 0x3b1530, armorHeavy: 0x260c20, armorLight: 0x541f46, accent: 0xf472b6, rimColor: 0xf9a8d4, seamGlow: 0xff3366 }
     },
     SNIPER: {
-      ally:  { armorDark: 0x071022, armorMid: 0x132642, armorHeavy: 0x0a1936, armorLight: 0x1d3b66, accent: 0x2563eb, rimColor: 0x60a5fa, seamGlow: 0x00d8ff },
-      enemy: { armorDark: 0x160924, armorMid: 0x2d143d, armorHeavy: 0x1b0b29, armorLight: 0x431e59, accent: 0xe11d48, rimColor: 0xfb7185, seamGlow: 0xff2a6d }
+      ally:  { armorDark: 0x071022, armorMid: 0x172554, armorHeavy: 0x1e3a8a, armorLight: 0x1d4ed8, accent: 0x3b82f6, rimColor: 0x93c5fd, seamGlow: 0x00d8ff },
+      enemy: { armorDark: 0x1f080a, armorMid: 0x450a0a, armorHeavy: 0x7f1d1d, armorLight: 0x991b1b, accent: 0xef4444, rimColor: 0xfca5a5, seamGlow: 0xff2a6d }
     },
     TANK: {
       ally:  { armorDark: 0x07171f, armorMid: 0x0f2d38, armorHeavy: 0x081b2c, armorLight: 0x16414f, accent: 0x0d5c63, rimColor: 0x2dd4bf, seamGlow: 0x00e5ff },
       enemy: { armorDark: 0x1c0811, armorMid: 0x381220, armorHeavy: 0x210913, armorLight: 0x521b30, accent: 0x881337, rimColor: 0xfda4af, seamGlow: 0xff3366 }
     },
     SPREAD: {
-      ally:  { armorDark: 0x08191e, armorMid: 0x12343d, armorHeavy: 0x09262b, armorLight: 0x184b54, accent: 0x0e7490, rimColor: 0x22d3ee, seamGlow: 0x06b6d4 },
-      enemy: { armorDark: 0x210912, armorMid: 0x3d1422, armorHeavy: 0x2b0a16, armorLight: 0x591e32, accent: 0xbe123c, rimColor: 0xfb7185, seamGlow: 0xf43f5e }
+      ally:  { armorDark: 0x042f2e, armorMid: 0x115e59, armorHeavy: 0x134e4a, armorLight: 0x0f766e, accent: 0x14b8a6, rimColor: 0x5eead4, seamGlow: 0x2dd4bf },
+      enemy: { armorDark: 0x2b0918, armorMid: 0x500724, armorHeavy: 0x831843, armorLight: 0x9d174d, accent: 0xf43f5e, rimColor: 0xfda4af, seamGlow: 0xfb7185 }
     },
     REFLECTOR: {
-      ally:  { armorDark: 0x0b1629, armorMid: 0x18304d, armorHeavy: 0x0d1f38, armorLight: 0x234670, accent: 0x0284c7, rimColor: 0x7dd3fc, seamGlow: 0x38bdf8 },
-      enemy: { armorDark: 0x1c0b24, armorMid: 0x3d1942, armorHeavy: 0x260e2e, armorLight: 0x582461, accent: 0xa21caf, rimColor: 0xf0abfc, seamGlow: 0xe879f9 }
+      ally:  { armorDark: 0x0f172a, armorMid: 0x1e293b, armorHeavy: 0x0c2440, armorLight: 0x0284c7, accent: 0x38bdf8, rimColor: 0xbae6fd, seamGlow: 0x7dd3fc },
+      enemy: { armorDark: 0x240b2e, armorMid: 0x3b0764, armorHeavy: 0x4a044e, armorLight: 0xa21caf, accent: 0xe879f9, rimColor: 0xf5d0fe, seamGlow: 0xf0abfc }
     },
     DISRUPTOR: {
-      ally:  { armorDark: 0x071224, armorMid: 0x0f2847, armorHeavy: 0x08162e, armorLight: 0x183c6b, accent: 0x1d4ed8, rimColor: 0x93c5fd, seamGlow: 0x00e5ff },
-      enemy: { armorDark: 0x180924, armorMid: 0x33123b, armorHeavy: 0x1f0929, armorLight: 0x4b1b59, accent: 0x7e22ce, rimColor: 0xd8b4fe, seamGlow: 0xff3366 }
+      ally:  { armorDark: 0x0f1035, armorMid: 0x1e1b4b, armorHeavy: 0x312e81, armorLight: 0x3730a3, accent: 0x6366f1, rimColor: 0xa5b4fc, seamGlow: 0x00e5ff },
+      enemy: { armorDark: 0x21082e, armorMid: 0x3b0764, armorHeavy: 0x581c87, armorLight: 0x6b21a8, accent: 0xa855f7, rimColor: 0xd8b4fe, seamGlow: 0xff3366 }
     }
   },
   selectionHighlight: {
