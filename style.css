@@ -1923,10 +1923,16 @@ body {
 }
 
 .ctb-slot.current {
-  background: rgba(251, 191, 36, 0.18);
-  border: 1px solid #fbbf24;
+  background: rgba(250, 204, 21, 0.22);
+  border: 1.5px solid #facc15;
   border-left-width: 4px;
   font-weight: 700;
+}
+
+.ctb-slot.inspected {
+  background: rgba(240, 249, 255, 0.16);
+  border: 1.5px solid #e0f2fe;
+  box-shadow: 0 0 8px rgba(224, 242, 254, 0.35);
 }
 
 .ctb-slot.preview {

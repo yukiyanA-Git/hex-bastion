@@ -256,24 +256,24 @@ export const UNIT_VISUAL_CONFIG = {
   // Character-specific color palettes (shared by both ally & enemy; team is shown on rim/base/floor)
   characterPalettes: {
     ARROW: {
-      // Sky Blue / Light Blue (agile winged archer)
+      // Mid-brightness Sky Blue (dark navy fin edges)
       armorDark: 0x0c4a6e,
-      armorHeavy: 0x0284c7,
-      armorMid: 0x38bdf8,
-      armorLight: 0x7dd3fc,
-      accent: 0xe0f2fe,
+      armorHeavy: 0x0369a1,
+      armorMid: 0x0ea5e9,
+      armorLight: 0x38bdf8,
+      accent: 0x7dd3fc,
       detailGlow: 0x38bdf8,
       emissiveTint: 0x082f49
     },
     SNIPER: {
-      // Deep Navy Blue & Steel Gray (heavy railgun)
-      armorDark: 0x1e293b,
-      armorHeavy: 0x1e3a8a,
-      armorMid: 0x334155,
-      armorLight: 0x475569,
-      accent: 0x2563eb,
-      detailGlow: 0x60a5fa,
-      emissiveTint: 0x0f172a
+      // Darkest Deep Navy Blue (glow restricted to top twin rails)
+      armorDark: 0x050b1a,
+      armorHeavy: 0x0a1633,
+      armorMid: 0x0f2047,
+      armorLight: 0x162b5c,
+      accent: 0x1d4ed8,
+      detailGlow: 0x7dd3fc,
+      emissiveTint: 0x040914
     },
     TANK: {
       // Dark Steel & Iron Navy + Silver Crest (heavy fortress)
@@ -296,14 +296,15 @@ export const UNIT_VISUAL_CONFIG = {
       emissiveTint: 0x022c22
     },
     REFLECTOR: {
-      // Bright Silver / Platinum Mirror
-      armorDark: 0x475569,
-      armorHeavy: 0x64748b,
-      armorMid: 0x94a3b8,
-      armorLight: 0xcbd5e1,
-      accent: 0xe2e8f0,
-      detailGlow: 0xf8fafc,
-      emissiveTint: 0x1e293b
+      // Brightest Silver / Platinum Mirror (dark gray diagonal stripe on shield)
+      armorDark: 0x64748b,
+      armorHeavy: 0x94a3b8,
+      armorMid: 0xcbd5e1,
+      armorLight: 0xe2e8f0,
+      accent: 0xf1f5f9,
+      stripeColor: 0x334155,
+      detailGlow: 0xe2e8f0,
+      emissiveTint: 0x334155
     },
     DISRUPTOR: {
       // Vivid Violet / Purple (electromagnetic disruptor)
@@ -317,9 +318,10 @@ export const UNIT_VISUAL_CONFIG = {
     }
   },
   selectionHighlight: {
-    color: 0xfacc15,       // Bright Gold-Amber (distinct from green move hexes & cyan/magenta teams)
-    edgeColor: 0xfef08a,   // Crisp bright yellow edge
-    ringColor: 0xa3e635    // Vivid Lime-Gold outer ring
+    activeGold: 0xfacc15,     // Gold ONLY for currently active CTB turn unit
+    activeEdge: 0xfef08a,     // Bright gold edge for active turn hex/unit
+    activeFloor: 0xd97706,    // Gold floor fill for active turn unit
+    inspectedEdge: 0xf0f9ff   // White/pale-cyan outline ONLY for clicked non-active unit
   },
   label: {
     offsetX: 0.0,
@@ -330,14 +332,14 @@ export const UNIT_VISUAL_CONFIG = {
   },
   units: {
     ARROW: {
-      silhouette: 'TALL_SLENDER_ARCHER',
-      headHeight: 2.35,
+      silhouette: 'LOW_WIDE_ARROWHEAD_FINS',
+      headHeight: 1.35,
       scale: 1.08,
       rimIntensity: 0.95
     },
     SNIPER: {
-      silhouette: 'LOW_LONG_RAILGUN',
-      headHeight: 1.15,
+      silhouette: 'TALL_BOX_TOWER_TWIN_RAILS',
+      headHeight: 2.25,
       scale: 1.08,
       rimIntensity: 0.95
     },
@@ -354,8 +356,8 @@ export const UNIT_VISUAL_CONFIG = {
       rimIntensity: 0.95
     },
     REFLECTOR: {
-      silhouette: 'V_PRISM_MIRROR_BULWARK',
-      headHeight: 1.72,
+      silhouette: 'FLAT_WIDE_TRIANGLE_PRISM',
+      headHeight: 1.45,
       scale: 1.08,
       rimIntensity: 0.95
     },
