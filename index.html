@@ -154,6 +154,18 @@
               <button id="ctb-btn-cancel-card" class="ctb-action-btn ctb-cancel-btn hidden">✖ カード解除</button>
             </div>
           </div>
+          <div id="ctb-rotate-bar" class="ctb-rotate-bar hidden">
+            <span id="ctb-rotate-cur" class="ctb-rotate-cur">現在: 北 ⬆️</span>
+            <div class="ctb-rotate-dirs">
+              <button type="button" class="ctb-dir-btn" data-dir="0">⬆️ 北</button>
+              <button type="button" class="ctb-dir-btn" data-dir="1">↗️ 北東</button>
+              <button type="button" class="ctb-dir-btn" data-dir="2">↘️ 南東</button>
+              <button type="button" class="ctb-dir-btn" data-dir="3">⬇️ 南</button>
+              <button type="button" class="ctb-dir-btn" data-dir="4">↙️ 南西</button>
+              <button type="button" class="ctb-dir-btn" data-dir="5">↖️ 北西</button>
+            </div>
+            <button type="button" id="ctb-rotate-confirm-btn" class="ctb-dir-confirm-btn">✅ 確定</button>
+          </div>
           <div id="ctb-cards-row" class="ctb-cards-row">
             <!-- Dynamic CTB Tactical Cards -->
           </div>

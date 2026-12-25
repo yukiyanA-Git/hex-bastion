@@ -1863,7 +1863,131 @@ class CtbTacticsEngine {
     return (ccwDot > cwDot + 1e-6) ? ccwDir : cwDir;
   }
 
+  _previewUnitDamage(victim, rawDmg, attacker) {
+    let dmg = rawDmg;
+    let isInvincible = false;
+    let isCoreGuarded = false;
+    if (victim.invincibleHits > 0 && dmg > 0) {
+      dmg = 0;
+      isInvincible = true;
+    }
+    if (dmg > 0 && victim.coreBuffs?.guard) {
+      dmg = Math.max(1, Math.round(dmg * 0.9));
+      isCoreGuarded = true;
+    }
+    const afterHp = Math.max(0, victim.hp - dmg);
+    const wouldPinchReverse = afterHp <= 0 && !victim.reversedOnce && attacker && this.checkPinchCondition(victim, attacker.team);
+    return {
+      targetType: 'unit',
+      id: victim.id,
+      nameJa: victim.nameJa,
+      emoji: victim.emoji,
+      q: victim.q,
+      r: victim.r,
+      currentHp: victim.hp,
+      maxHp: victim.maxHp,
+      expectedDmg: dmg,
+      afterHp: wouldPinchReverse ? Math.max(1, Math.ceil(victim.maxHp * 0.3)) : afterHp,
+      isLethal: afterHp <= 0 && !wouldPinchReverse,
+      wouldReverse: !!wouldPinchReverse,
+      isInvincible,
+      isCoreGuarded
+    };
+  }
+
+  previewAttackOutcome(u, targetHex = null) {
+    if (!u || !u.alive) return [];
+    const cfg = CTB_UNIT_CONFIGS[u.kind];
+    const zone = this.getAttackZoneForUnit(u);
+    const isSingleTarget = !cfg.piercing && !cfg.aoeCone;
+    const hitHexes = (isSingleTarget && targetHex) ? [targetHex] : zone;
+    const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
+    const enemyCore = this.cores[enemyTeam];
+    const baseDmg = this.getEffectiveAtk(u);
+    const results = [];
+
+    for (const h of hitHexes) {
+      if (h.q === enemyCore.q && h.r === enemyCore.r && enemyCore.hp > 0) {
+        let coreDmg = baseDmg;
+        if (ctbHexDist(u, enemyCore) >= 3) coreDmg = Math.max(1, Math.round(coreDmg * 0.7));
+        const hasCoreGuard = this.units.some(
+          (g) => g.alive && g.team === enemyTeam && CTB_UNIT_CONFIGS[g.kind].coreGuard && ctbHexDist(g, enemyCore) <= 1
+        );
+        if (hasCoreGuard) coreDmg = Math.max(1, Math.round(coreDmg * 0.65));
+        const afterHp = Math.max(0, enemyCore.hp - coreDmg);
+        results.push({
+          targetType: 'core',
+          id: enemyCore.team,
+          nameJa: enemyCore.nameJa,
+          emoji: '🔶',
+          q: h.q,
+          r: h.r,
+          currentHp: enemyCore.hp,
+          maxHp: enemyCore.maxHp,
+          expectedDmg: coreDmg,
+          afterHp,
+          isLethal: afterHp <= 0,
+          wouldReverse: false,
+          isInvincible: false
+        });
+      }
+
+      const victim = this.units.find((t) => {
+        if (!t.alive || t.team !== enemyTeam || t.q !== h.q || t.r !== h.r) return false;
+        if (isSingleTarget && t.stealthed) return false;
+        return true;
+      });
+      if (victim) {
+        let unitDmg = baseDmg;
+        const vCfg = CTB_UNIT_CONFIGS[victim.kind];
+        if (vCfg.frontArmor > 0) {
+          const attackDirFromVictim = ctbClosestDir(victim, u, this.hexToWorldFn);
+          const diff = Math.abs(attackDirFromVictim - victim.dir);
+          if (diff <= 1 || diff >= 5) {
+            unitDmg = Math.max(1, Math.round(unitDmg * (1 - vCfg.frontArmor)));
+          }
+        }
+        results.push(this._previewUnitDamage(victim, unitDmg, u));
+      }
+    }
+    return results;
+  }
+
+  previewSkillOutcome(u, targetHex = null) {
+    if (!u || !u.alive) return [];
+    const cfg = CTB_UNIT_CONFIGS[u.kind];
+    const sk = cfg?.skill;
+    if (!sk || sk.category !== 'attack') return [];
+    const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
+    const enemies = this.units.filter((e) => e.alive && e.team === enemyTeam);
+    const mult = (u.overdriveActive ? 1.4 : 1.0) * (u.coreBuffs?.offense ? 1.1 : 1.0);
+    const results = [];
+
+    if (sk.id === 'spread_nova') {
+      const dmg = Math.round(sk.damage * mult);
+      for (const v of enemies) {
+        if (ctbHexDist(u, v) <= sk.radius) results.push(this._previewUnitDamage(v, dmg, u));
+      }
+    } else if (sk.id === 'railgun_meteor' && targetHex && ctbHexDist(u, targetHex) <= sk.castRange) {
+      const dmg = Math.round(sk.damage * mult);
+      for (const v of enemies) {
+        if (ctbHexDist(targetHex, v) <= sk.splashRadius) results.push(this._previewUnitDamage(v, dmg, u));
+      }
+    } else if (sk.id === 'ironclad_drain') {
+      const targets = targetHex
+        ? enemies.filter((e) => !e.stealthed && e.q === targetHex.q && e.r === targetHex.r && ctbHexDist(u, e) === 1)
+        : enemies.filter((e) => !e.stealthed && ctbHexDist(u, e) === 1);
+      for (const v of targets) {
+        const baseDrain = Math.min(sk.maxDamage, Math.floor(v.hp * sk.ratio));
+        const dmg = Math.round(baseDrain * mult);
+        results.push(this._previewUnitDamage(v, dmg, u));
+      }
+    }
+    return results;
+  }
+
   applyDamageToCtbUnit(victim, dmg, attacker, options = {}) {
+    const beforeHp = victim.hp;
     let killed = false;
     let reversed = false;
     let reflectedRotateDir = null;
@@ -1919,6 +2043,9 @@ class CtbTacticsEngine {
       targetId: victim.id,
       q: victim.q,
       r: victim.r,
+      beforeHp,
+      afterHp: victim.hp,
+      maxHp: victim.maxHp,
       damage: dmg,
       killed,
       reversed,
@@ -2685,6 +2812,10 @@ class HexBastionGame {
     this.ctbSkillZoneKeys = [];
     this.ctbCardTargetKeys = [];
     this.ctbPendingCardId = null;
+    this.ctbPreviewRotateDir = null;
+    this.ctbRotateBarEl = document.getElementById('ctb-rotate-bar');
+    this.ctbRotateCurEl = document.getElementById('ctb-rotate-cur');
+    this.ctbRotateConfirmBtn = document.getElementById('ctb-rotate-confirm-btn');
     this.ctbAnimating = false;
     this.ctbPreviewCost = undefined;
     this.ctbPreviewHyperBoost = false;
@@ -2891,6 +3022,16 @@ class HexBastionGame {
     this.generateSymmetricalMap();
     this.updateMuteUI();
     this.applyPerfMode();
+    window.__hbGame = this;
+    this._perfSamples = [];
+    this._perfOverlayEl = null;
+    if (window.location.search.includes('perf=1')) {
+      const el = document.createElement('div');
+      el.id = 'hb-perf-overlay';
+      el.style.cssText = 'position:fixed;bottom:4px;left:4px;z-index:9999;background:rgba(2,6,23,0.9);color:#38bdf8;font:11px monospace;padding:4px 6px;border:1px solid #38bdf8;border-radius:4px;pointer-events:none;max-width:370px;white-space:pre-wrap;';
+      document.body.appendChild(el);
+      this._perfOverlayEl = el;
+    }
     this.updateUnitInspector();
     this.startModal.classList.remove('hidden');
     this.briefingModal.classList.add('hidden');
@@ -3267,6 +3408,8 @@ class HexBastionGame {
       this.inspectStatRecast.style.color = '#94a3b8';
     }
   }
+
+
 
 
 
@@ -3976,6 +4119,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -4269,6 +4414,8 @@ class HexBastionGame {
     }
     return true;
   }
+
+
 
 
 
@@ -5645,6 +5792,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= Movement & Rotation =================
   rotateUnit(unit, delta) {
     if (!unit) return;
@@ -6383,6 +6532,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -6455,6 +6606,8 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
+
 
 
 
@@ -6843,6 +6996,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= Rendering Loop =================
   render(currentTime) {
     const dt = (currentTime - this.lastTime) / 1000 || 0;
@@ -6934,6 +7089,25 @@ class HexBastionGame {
       this.update3DPillarsHighlight();
       this.update3DLaserBeams(dt);
       this.renderer3D.render(this.scene, this.camera);
+      if (this._perfOverlayEl && dt > 0 && dt < 0.25) {
+        const fps = 1 / dt;
+        this._perfSamples.push(fps);
+        if (this._perfSamples.length > 120) this._perfSamples.shift();
+        if (this._perfSamples.length % 15 === 0) {
+          const avg = this._perfSamples.reduce((a, b) => a + b, 0) / this._perfSamples.length;
+          const min = Math.min(...this._perfSamples);
+          const ri = this.renderer3D.info;
+          const nav = performance.getEntriesByType('navigation')[0];
+          const dcl = nav ? Math.round(nav.domContentLoadedEventEnd) : 0;
+          const load = nav ? Math.round(nav.loadEventEnd) : 0;
+          const resSummary = performance.getEntriesByType('resource')
+            .filter(r => /game\.js|style\.css|three|peerjs|fonts\.googleapis|icon\.jpg|bg_3d/.test(r.name))
+            .map(r => `${r.name.split('/').pop().split('?')[0]}:${Math.round(r.transferSize || r.encodedBodySize || 0)}B/${Math.round(r.duration)}ms`)
+            .join(' | ');
+          this._perfOverlayEl.textContent =
+            `FPS avg:${avg.toFixed(1)} min:${min.toFixed(1)} | calls:${ri.render.calls} tris:${ri.render.triangles} geom:${ri.memory.geometries} tex:${ri.memory.textures} | DCL:${dcl}ms Load:${load}ms\n${resSummary}`;
+        }
+      }
     }
 
     // ================= 2D HUD & Effects Overlay =================
@@ -7035,7 +7209,7 @@ class HexBastionGame {
       });
     }
 
-    if (this.isCtbMode() && this.ctbCardTargetKeys && this.ctbCardTargetKeys.length > 0) {
+    if (this.ctbCardTargetKeys && this.ctbCardTargetKeys.length > 0 && this.isCtbMode()) {
       this.ctbCardTargetKeys.forEach(key => {
         const cell = this.grid.get(key);
         if (!cell) return;
@@ -7053,6 +7227,76 @@ class HexBastionGame {
         this.ctx.fillText('🃏', pos.x, pos.y - 14);
         this.ctx.restore();
       });
+    }
+
+    // Phase 4: Attack / Skill HP & Lethal Preview Overlay
+    if (this.isCtbMode() && this.ctbEngine && (this.ctbMode === 'attack' || this.ctbMode === 'skill')) {
+      const activeU = this.ctbEngine.getActiveUnit();
+      const myCtbTeam = this.getMyCtbTeam();
+      if (activeU && activeU.team === myCtbTeam) {
+        let hoverHex = null;
+        if (this.hoverHexKey && (this.ctbAttackZoneKeys.includes(this.hoverHexKey) || this.ctbSkillZoneKeys.includes(this.hoverHexKey))) {
+          const [hq, hr] = this.hoverHexKey.split(',').map(Number);
+          hoverHex = { q: hq, r: hr };
+        }
+        const previews = this.ctbMode === 'attack'
+          ? this.ctbEngine.previewAttackOutcome(activeU, hoverHex)
+          : this.ctbEngine.previewSkillOutcome(activeU, hoverHex);
+        previews.forEach((p) => {
+          const pos = this.getHexScreenPos(p.q, p.r);
+          this._drawCtbHpPreviewPill(pos, p);
+        });
+      }
+    }
+
+    // Phase 4: Rotate Mode Direction Arrow + Attack Range Preview
+    if (this.isCtbMode() && this.ctbEngine && this.ctbMode === 'rotate') {
+      const activeU = this.ctbEngine.getActiveUnit();
+      const myCtbTeam = this.getMyCtbTeam();
+      if (activeU && activeU.team === myCtbTeam) {
+        let previewDir = this.ctbPreviewRotateDir;
+        if (this.hoverHexKey && this.hoverHexKey !== `${activeU.q},${activeU.r}`) {
+          const [hq, hr] = this.hoverHexKey.split(',').map(Number);
+          previewDir = ctbClosestDir(activeU, { q: hq, r: hr }, (q, r) => this.hexToWorld3D(q, r));
+        }
+        if (previewDir === null || previewDir === undefined) previewDir = (activeU.dir + 1) % 6;
+
+        const zone = this.ctbEngine.getAttackZoneForUnit(activeU, previewDir);
+        zone.forEach((h) => {
+          const pos = this.getHexScreenPos(h.q, h.r);
+          this.ctx.save();
+          this.ctx.beginPath();
+          this.ctx.arc(pos.x, pos.y, 14, 0, Math.PI * 2);
+          this.ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+          this.ctx.fill();
+          this.ctx.strokeStyle = '#fbbf24';
+          this.ctx.lineWidth = 2;
+          this.ctx.stroke();
+          this.ctx.restore();
+        });
+
+        const dirVec = HEX_DIRECTIONS[((previewDir % 6) + 6) % 6];
+        const pFrom = this.getHexScreenPos(activeU.q, activeU.r);
+        const pTo = this.getHexScreenPos(activeU.q + dirVec.q, activeU.r + dirVec.r);
+        const ang = Math.atan2(pTo.y - pFrom.y, pTo.x - pFrom.x);
+        this.ctx.save();
+        this.ctx.strokeStyle = '#38bdf8';
+        this.ctx.fillStyle = '#38bdf8';
+        this.ctx.lineWidth = 4;
+        this.ctx.beginPath();
+        this.ctx.moveTo(pFrom.x, pFrom.y);
+        this.ctx.lineTo(pTo.x, pTo.y);
+        this.ctx.stroke();
+        this.ctx.translate(pTo.x, pTo.y);
+        this.ctx.rotate(ang);
+        this.ctx.beginPath();
+        this.ctx.moveTo(8, 0);
+        this.ctx.lineTo(-7, -6);
+        this.ctx.lineTo(-7, 6);
+        this.ctx.closePath();
+        this.ctx.fill();
+        this.ctx.restore();
+      }
     }
   }
 
@@ -7262,6 +7506,38 @@ class HexBastionGame {
     }
   }
 
+  _drawCtbHpPreviewPill(pos, p) {
+    const label = p.isInvincible
+      ? `HP ${p.currentHp}→${p.currentHp} (🛡️無敵0)`
+      : (p.isLethal
+        ? `HP ${p.currentHp}→0 (-${p.expectedDmg}) 💀致死!`
+        : (p.wouldReverse
+          ? `HP ${p.currentHp}→${p.afterHp} 🔄反転!`
+          : `HP ${p.currentHp}→${p.afterHp} (-${p.expectedDmg})`));
+
+    this.ctx.save();
+    this.ctx.font = 'bold 12px "Meiryo", "Orbitron", sans-serif';
+    const w = Math.max(108, this.ctx.measureText(label).width + 16);
+    const h = 24;
+    const x = pos.x - w / 2;
+    const y = pos.y - 44;
+
+    this.ctx.fillStyle = p.isLethal ? 'rgba(127, 29, 29, 0.94)' : 'rgba(15, 23, 42, 0.92)';
+    this.ctx.strokeStyle = p.isLethal ? '#facc15' : (p.isInvincible ? '#f59e0b' : '#fb7185');
+    this.ctx.lineWidth = p.isLethal ? 2.5 : 1.8;
+    this.ctx.beginPath();
+    if (this.ctx.roundRect) this.ctx.roundRect(x, y, w, h, 7);
+    else this.ctx.rect(x, y, w, h);
+    this.ctx.fill();
+    this.ctx.stroke();
+
+    this.ctx.fillStyle = p.isLethal ? '#fef08a' : '#ffffff';
+    this.ctx.textAlign = 'center';
+    this.ctx.textBaseline = 'middle';
+    this.ctx.fillText(label, pos.x, y + h / 2);
+    this.ctx.restore();
+  }
+
   showFloatingText(text, pos, color, options = {}) {
     const large = !!options.large;
     const life = large ? 1.4 : 1.05;
@@ -7314,6 +7590,8 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
+
 
 
 
@@ -7725,7 +8003,7 @@ class HexBastionGame {
       this.ctbBtnAttack.addEventListener('mouseenter', () => {
         const u = this.ctbEngine.getActiveUnit();
         if (u) {
-          const base = u.overdriveActive ? CTB_ACTION_COSTS.overdrive_attack : CTB_UNIT_CONFIGS[u.kind].attackCost;
+          const base = CTB_UNIT_CONFIGS[u.kind].attackCost;
           this.ctbSetPreview(base + (this.ctbEngine.hasMovedThisTurn ? CTB_ACTION_COSTS.move : 0), false);
         }
       });
@@ -7782,6 +8060,34 @@ class HexBastionGame {
           sounds.playStep();
           this.ctbSelectMode('idle');
           this.ctbUpdateHud();
+        }
+      });
+    }
+
+    document.querySelectorAll('.ctb-dir-btn').forEach((btn) => {
+      const dirVal = Number(btn.getAttribute('data-dir'));
+      btn.addEventListener('mouseenter', () => {
+        if (this.ctbMode === 'rotate') {
+          this.ctbPreviewRotateDir = dirVal;
+          this.ctbUpdateHud();
+        }
+      });
+      btn.addEventListener('click', () => {
+        if (this.ctbMode !== 'rotate') return;
+        sounds.init();
+        if (this.ctbPreviewRotateDir === dirVal) {
+          this.ctbConfirmRotate(dirVal);
+        } else {
+          this.ctbPreviewRotateDir = dirVal;
+          sounds.playStep();
+          this.ctbUpdateHud();
+        }
+      });
+    });
+    if (this.ctbRotateConfirmBtn) {
+      this.ctbRotateConfirmBtn.addEventListener('click', () => {
+        if (this.ctbMode === 'rotate' && this.ctbPreviewRotateDir !== null) {
+          this.ctbConfirmRotate(this.ctbPreviewRotateDir);
         }
       });
     }
@@ -8279,6 +8585,26 @@ class HexBastionGame {
       }
     }
 
+    if (this.ctbRotateBarEl) {
+      const showRot = isAllyTurn && this.ctbMode === 'rotate' && !!activeU;
+      this.ctbRotateBarEl.classList.toggle('hidden', !showRot);
+      if (showRot) {
+        const dirNames = ['北 ⬆️', '北東 ↗️', '南東 ↘️', '南 ⬇️', '南西 ↙️', '北西 ↖️'];
+        if (this.ctbRotateCurEl) {
+          const previewTxt = this.ctbPreviewRotateDir !== null ? ` → ${dirNames[this.ctbPreviewRotateDir]}` : '';
+          this.ctbRotateCurEl.textContent = `現在: ${dirNames[activeU.dir] || ''}${previewTxt}`;
+        }
+        document.querySelectorAll('.ctb-dir-btn').forEach((btn) => {
+          const d = Number(btn.getAttribute('data-dir'));
+          btn.classList.toggle('current', d === activeU.dir);
+          btn.classList.toggle('preview', d === this.ctbPreviewRotateDir);
+        });
+        if (this.ctbRotateConfirmBtn) {
+          this.ctbRotateConfirmBtn.disabled = (this.ctbPreviewRotateDir === null);
+        }
+      }
+    }
+
     if (this.ctbBtnMove) {
       this.ctbBtnMove.disabled = !isAllyTurn || hasMoved;
       this.ctbBtnMove.classList.toggle('active', this.ctbMode === 'move');
@@ -8364,6 +8690,11 @@ class HexBastionGame {
     if (mode !== 'card_target') {
       this.ctbCardTargetKeys = [];
       this.ctbPendingCardId = null;
+    }
+    if (mode === 'rotate' && activeU) {
+      this.ctbPreviewRotateDir = (activeU.dir + 1) % 6;
+    } else {
+      this.ctbPreviewRotateDir = null;
     }
 
     if (mode === 'move' && !this.ctbEngine.hasMovedThisTurn) {
@@ -8506,17 +8837,7 @@ class HexBastionGame {
       } else {
         newDir = ctbClosestDir(activeU, { q, r }, (hq, hr) => this.hexToWorld3D(hq, hr));
       }
-      this.ctbEngine.executeRotate(newDir);
-      if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'rotate', newDir, coreNextBuffs: { ally: this.ctbEngine.coreSupport.ally.nextBuffId, enemy: this.ctbEngine.coreSupport.enemy.nextBuffId } });
-      sounds.playDeploy();
-      this.ctbMode = 'idle';
-      this.validMoveHexes = [];
-      this.ctbAttackZoneKeys = [];
-      this.ctbSkillZoneKeys = [];
-      this._ctbCheckCoreSupportTrigger();
-      this.ctbSyncUnitsFromEngine();
-      this.ctbUpdateHud();
-      if (!this.ctbCheckWinner()) this.ctbRunEnemyTurnIfNeeded();
+      this.ctbConfirmRotate(newDir);
       return;
     }
 
@@ -8534,6 +8855,23 @@ class HexBastionGame {
         this.updateUnitInspector();
       }
     }
+  }
+
+  ctbConfirmRotate(newDir) {
+    const activeU = this.ctbEngine.getActiveUnit();
+    if (!activeU || activeU.team !== this.getMyCtbTeam() || this.ctbAnimating || this.isGameOver) return;
+    this.ctbEngine.executeRotate(newDir);
+    if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'rotate', newDir, coreNextBuffs: { ally: this.ctbEngine.coreSupport.ally.nextBuffId, enemy: this.ctbEngine.coreSupport.enemy.nextBuffId } });
+    sounds.playDeploy();
+    this.ctbMode = 'idle';
+    this.ctbPreviewRotateDir = null;
+    this.validMoveHexes = [];
+    this.ctbAttackZoneKeys = [];
+    this.ctbSkillZoneKeys = [];
+    this._ctbCheckCoreSupportTrigger();
+    this.ctbSyncUnitsFromEngine();
+    this.ctbUpdateHud();
+    if (!this.ctbCheckWinner()) this.ctbRunEnemyTurnIfNeeded();
   }
 
   ctbHandleFinishMove() {
@@ -8760,7 +9098,8 @@ class HexBastionGame {
         this.showFloatingText('0 (🦍無敵!)', pos, '#f59e0b', { large: true });
       } else {
         const guardTxt = h.guarded ? ' (守護!)' : (h.coreGuarded ? ' (コア守り!)' : (h.highGroundBonus ? ' (高台!)' : ''));
-        this.showFloatingText(`-${h.damage}${guardTxt}`, pos, '#ff4d4f', { large: true });
+        const hpTrail = (h.beforeHp !== undefined && h.afterHp !== undefined) ? ` [${h.beforeHp}→${h.afterHp}]` : '';
+        this.showFloatingText(`-${h.damage}${guardTxt}${hpTrail}`, pos, '#ff4d4f', { large: true });
       }
       if (h.reversed) {
         anyReversed = true;
@@ -8866,6 +9205,8 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
+
 
 
 

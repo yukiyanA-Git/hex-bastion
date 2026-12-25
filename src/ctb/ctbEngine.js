@@ -699,7 +699,131 @@ export class CtbTacticsEngine {
     return (ccwDot > cwDot + 1e-6) ? ccwDir : cwDir;
   }
 
+  _previewUnitDamage(victim, rawDmg, attacker) {
+    let dmg = rawDmg;
+    let isInvincible = false;
+    let isCoreGuarded = false;
+    if (victim.invincibleHits > 0 && dmg > 0) {
+      dmg = 0;
+      isInvincible = true;
+    }
+    if (dmg > 0 && victim.coreBuffs?.guard) {
+      dmg = Math.max(1, Math.round(dmg * 0.9));
+      isCoreGuarded = true;
+    }
+    const afterHp = Math.max(0, victim.hp - dmg);
+    const wouldPinchReverse = afterHp <= 0 && !victim.reversedOnce && attacker && this.checkPinchCondition(victim, attacker.team);
+    return {
+      targetType: 'unit',
+      id: victim.id,
+      nameJa: victim.nameJa,
+      emoji: victim.emoji,
+      q: victim.q,
+      r: victim.r,
+      currentHp: victim.hp,
+      maxHp: victim.maxHp,
+      expectedDmg: dmg,
+      afterHp: wouldPinchReverse ? Math.max(1, Math.ceil(victim.maxHp * 0.3)) : afterHp,
+      isLethal: afterHp <= 0 && !wouldPinchReverse,
+      wouldReverse: !!wouldPinchReverse,
+      isInvincible,
+      isCoreGuarded
+    };
+  }
+
+  previewAttackOutcome(u, targetHex = null) {
+    if (!u || !u.alive) return [];
+    const cfg = CTB_UNIT_CONFIGS[u.kind];
+    const zone = this.getAttackZoneForUnit(u);
+    const isSingleTarget = !cfg.piercing && !cfg.aoeCone;
+    const hitHexes = (isSingleTarget && targetHex) ? [targetHex] : zone;
+    const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
+    const enemyCore = this.cores[enemyTeam];
+    const baseDmg = this.getEffectiveAtk(u);
+    const results = [];
+
+    for (const h of hitHexes) {
+      if (h.q === enemyCore.q && h.r === enemyCore.r && enemyCore.hp > 0) {
+        let coreDmg = baseDmg;
+        if (ctbHexDist(u, enemyCore) >= 3) coreDmg = Math.max(1, Math.round(coreDmg * 0.7));
+        const hasCoreGuard = this.units.some(
+          (g) => g.alive && g.team === enemyTeam && CTB_UNIT_CONFIGS[g.kind].coreGuard && ctbHexDist(g, enemyCore) <= 1
+        );
+        if (hasCoreGuard) coreDmg = Math.max(1, Math.round(coreDmg * 0.65));
+        const afterHp = Math.max(0, enemyCore.hp - coreDmg);
+        results.push({
+          targetType: 'core',
+          id: enemyCore.team,
+          nameJa: enemyCore.nameJa,
+          emoji: '🔶',
+          q: h.q,
+          r: h.r,
+          currentHp: enemyCore.hp,
+          maxHp: enemyCore.maxHp,
+          expectedDmg: coreDmg,
+          afterHp,
+          isLethal: afterHp <= 0,
+          wouldReverse: false,
+          isInvincible: false
+        });
+      }
+
+      const victim = this.units.find((t) => {
+        if (!t.alive || t.team !== enemyTeam || t.q !== h.q || t.r !== h.r) return false;
+        if (isSingleTarget && t.stealthed) return false;
+        return true;
+      });
+      if (victim) {
+        let unitDmg = baseDmg;
+        const vCfg = CTB_UNIT_CONFIGS[victim.kind];
+        if (vCfg.frontArmor > 0) {
+          const attackDirFromVictim = ctbClosestDir(victim, u, this.hexToWorldFn);
+          const diff = Math.abs(attackDirFromVictim - victim.dir);
+          if (diff <= 1 || diff >= 5) {
+            unitDmg = Math.max(1, Math.round(unitDmg * (1 - vCfg.frontArmor)));
+          }
+        }
+        results.push(this._previewUnitDamage(victim, unitDmg, u));
+      }
+    }
+    return results;
+  }
+
+  previewSkillOutcome(u, targetHex = null) {
+    if (!u || !u.alive) return [];
+    const cfg = CTB_UNIT_CONFIGS[u.kind];
+    const sk = cfg?.skill;
+    if (!sk || sk.category !== 'attack') return [];
+    const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
+    const enemies = this.units.filter((e) => e.alive && e.team === enemyTeam);
+    const mult = (u.overdriveActive ? 1.4 : 1.0) * (u.coreBuffs?.offense ? 1.1 : 1.0);
+    const results = [];
+
+    if (sk.id === 'spread_nova') {
+      const dmg = Math.round(sk.damage * mult);
+      for (const v of enemies) {
+        if (ctbHexDist(u, v) <= sk.radius) results.push(this._previewUnitDamage(v, dmg, u));
+      }
+    } else if (sk.id === 'railgun_meteor' && targetHex && ctbHexDist(u, targetHex) <= sk.castRange) {
+      const dmg = Math.round(sk.damage * mult);
+      for (const v of enemies) {
+        if (ctbHexDist(targetHex, v) <= sk.splashRadius) results.push(this._previewUnitDamage(v, dmg, u));
+      }
+    } else if (sk.id === 'ironclad_drain') {
+      const targets = targetHex
+        ? enemies.filter((e) => !e.stealthed && e.q === targetHex.q && e.r === targetHex.r && ctbHexDist(u, e) === 1)
+        : enemies.filter((e) => !e.stealthed && ctbHexDist(u, e) === 1);
+      for (const v of targets) {
+        const baseDrain = Math.min(sk.maxDamage, Math.floor(v.hp * sk.ratio));
+        const dmg = Math.round(baseDrain * mult);
+        results.push(this._previewUnitDamage(v, dmg, u));
+      }
+    }
+    return results;
+  }
+
   applyDamageToCtbUnit(victim, dmg, attacker, options = {}) {
+    const beforeHp = victim.hp;
     let killed = false;
     let reversed = false;
     let reflectedRotateDir = null;
@@ -755,6 +879,9 @@ export class CtbTacticsEngine {
       targetId: victim.id,
       q: victim.q,
       r: victim.r,
+      beforeHp,
+      afterHp: victim.hp,
+      maxHp: victim.maxHp,
       damage: dmg,
       killed,
       reversed,

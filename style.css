@@ -2384,6 +2384,63 @@ body {
   display: none;
 }
 
+.ctb-rotate-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+.ctb-rotate-cur {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fde047;
+  white-space: nowrap;
+}
+.ctb-rotate-dirs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+}
+.ctb-dir-btn {
+  padding: 3px 7px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  cursor: pointer;
+}
+.ctb-dir-btn.current {
+  border-color: #64748b;
+  color: #94a3b8;
+}
+.ctb-dir-btn.preview {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.24);
+  color: #fef08a;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.4);
+}
+.ctb-dir-confirm-btn {
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px solid #34d399;
+  background: rgba(16, 185, 129, 0.25);
+  color: #6ee7b7;
+  cursor: pointer;
+}
+.ctb-dir-confirm-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 @media (max-width: 768px) {
   .ctb-deck-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
