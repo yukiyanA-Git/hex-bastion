@@ -3444,6 +3444,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Match Setup Modal & P2P Setup =================
   renderCtbDeckPicker() {
     const grid = document.getElementById('ctb-deck-grid');
@@ -3653,6 +3654,7 @@ class HexBastionGame {
     }
 
     this._pvpConnectTimer = null;
+    this._pvpIcePollTimer = null;
     this._pvpRemoteDeck = null;
     this._pvpCoreSeeds = null;
     this.pvpHostStatusEl = document.getElementById('pvp-host-status');
@@ -3697,6 +3699,7 @@ class HexBastionGame {
           this._setPvpStatus('host', '相手の接続を受信！P2P確立中...', 'info');
           if (this.pvpHostWaitTextEl) this.pvpHostWaitTextEl.textContent = '相手の接続を受信！接続確立中...';
           this.setupP2PConnection();
+          this._startIceDiagnosticPoll('host');
         });
 
         this.peer.on('error', (err) => {
@@ -3748,8 +3751,14 @@ class HexBastionGame {
 
       this._pvpConnectTimer = setTimeout(() => {
         if (!this.conn || !this.conn.open) {
+          const iceState = this.conn?.peerConnection?.iceConnectionState || 'unknown';
+          const gatherState = this.conn?.peerConnection?.iceGatheringState || 'unknown';
           this._cleanupP2P();
-          this._setPvpStatus('guest', `⏱️ 接続タイムアウト（20秒）。合言葉「${code}」やホストの待機状態を確認して再試行してください。`, 'error');
+          this._setPvpStatus(
+            'guest',
+            `⏱️ 接続タイムアウト（20秒 / ICE:${iceState}, gather:${gatherState}）。対称型NAT等でP2Pが遮断された可能性があります。再試行してください。`,
+            'error'
+          );
           this.guestJoinBtn.disabled = false;
           this.guestJoinBtn.textContent = '再試行する';
           if (this.pvpGuestCancelBtn) this.pvpGuestCancelBtn.classList.add('hidden');
@@ -3766,6 +3775,7 @@ class HexBastionGame {
           this.enemyTeam = 'blue';
           this.isFlipped = true;
           this.setupP2PConnection();
+          this._startIceDiagnosticPoll('guest', code);
         });
 
         this.peer.on('error', (err) => {
@@ -4028,6 +4038,10 @@ class HexBastionGame {
       clearTimeout(this._pvpConnectTimer);
       this._pvpConnectTimer = null;
     }
+    if (this._pvpIcePollTimer) {
+      clearInterval(this._pvpIcePollTimer);
+      this._pvpIcePollTimer = null;
+    }
     if (this.conn) {
       try { this.conn.close(); } catch (e) {}
       this.conn = null;
@@ -4036,6 +4050,43 @@ class HexBastionGame {
       try { this.peer.destroy(); } catch (e) {}
       this.peer = null;
     }
+  }
+
+  _startIceDiagnosticPoll(role, code = '') {
+    if (this._pvpIcePollTimer) clearInterval(this._pvpIcePollTimer);
+    this._pvpIcePollTimer = setInterval(() => {
+      if (!this.conn || this.conn.open) {
+        clearInterval(this._pvpIcePollTimer);
+        this._pvpIcePollTimer = null;
+        return;
+      }
+      const pc = this.conn.peerConnection;
+      if (!pc) return;
+      const ice = pc.iceConnectionState || 'new';
+      const gather = pc.iceGatheringState || 'new';
+      if (ice === 'failed' || ice === 'closed') {
+        clearInterval(this._pvpIcePollTimer);
+        this._pvpIcePollTimer = null;
+        if (this._pvpConnectTimer) { clearTimeout(this._pvpConnectTimer); this._pvpConnectTimer = null; }
+        this._cleanupP2P();
+        this._setPvpStatus(
+          role,
+          `❌ WebRTC接続失敗 (ICE:${ice} / gather:${gather})。異なるネットワーク間のNAT制限によりSTUNのみで接続できませんでした。`,
+          'error'
+        );
+        if (role === 'guest' && this.guestJoinBtn) {
+          this.guestJoinBtn.disabled = false;
+          this.guestJoinBtn.textContent = '再試行する';
+          if (this.pvpGuestCancelBtn) this.pvpGuestCancelBtn.classList.add('hidden');
+        }
+        return;
+      }
+      if (role === 'guest') {
+        this._setPvpStatus('guest', `部屋「${code}」へ接続中... (ICE:${ice} / gather:${gather})`, 'info');
+      } else {
+        this._setPvpStatus('host', `相手とP2P確立中... (ICE:${ice} / gather:${gather})`, 'info');
+      }
+    }, 500);
   }
 
   _setPvpStatus(role, text, kind = 'info') {
@@ -4060,6 +4111,10 @@ class HexBastionGame {
       if (this._pvpConnectTimer) {
         clearTimeout(this._pvpConnectTimer);
         this._pvpConnectTimer = null;
+      }
+      if (this._pvpIcePollTimer) {
+        clearInterval(this._pvpIcePollTimer);
+        this._pvpIcePollTimer = null;
       }
       this.isPvP = true;
       this.badgePvp.textContent = 'ONLINE PVP';
@@ -4270,6 +4325,7 @@ class HexBastionGame {
       if (u) u.shield = (u.shield || 0) + 1;
     }
   }
+
 
 
 
@@ -4594,6 +4650,7 @@ class HexBastionGame {
     }
     return true;
   }
+
 
 
 
@@ -6033,6 +6090,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Movement & Rotation =================
   rotateUnit(unit, delta) {
     if (!unit) return;
@@ -6800,6 +6858,7 @@ class HexBastionGame {
 
 
 
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -6872,6 +6931,7 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
 
 
 
@@ -7243,6 +7303,7 @@ class HexBastionGame {
       }
     }, 850);
   }
+
 
 
 
@@ -7896,6 +7957,7 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
 
 
 
@@ -9693,6 +9755,7 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
 
 
 
