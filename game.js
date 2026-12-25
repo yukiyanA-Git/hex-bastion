@@ -3440,6 +3440,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Match Setup Modal & P2P Setup =================
   renderCtbDeckPicker() {
     const grid = document.getElementById('ctb-deck-grid');
@@ -4129,6 +4130,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -4450,6 +4452,7 @@ class HexBastionGame {
 
 
 
+
   // ================= 3D HEX PILLARS GENERATION (TRUE ELEVATION) =================
   build3DGrid() {
     if (!this.scene || !window.THREE) return;
@@ -4484,17 +4487,20 @@ class HexBastionGame {
       const { x, z } = this.hexToWorld3D(cell.q, cell.r);
       let topY = 0.3;      // Normal ground top level
       let height = 0.6;
-      let topColor = 0x0f1c38;
-      let emissiveColor = 0x002244;
-      let edgeColor = 0x1e3a8a;
+      let topColor = cell.r >= 2 ? 0x0c1f3d : (cell.r <= -2 ? 0x1d1128 : 0x111c36);
+      let emissiveColor = cell.r >= 2 ? 0x00264d : (cell.r <= -2 ? 0x2a0818 : 0x001b36);
+      let edgeColor = cell.r >= 2 ? 0x1d4ed8 : (cell.r <= -2 ? 0x881337 : 0x2563eb);
+      if (cell.gimmick === 'BOOST_PAD') {
+        edgeColor = 0xc084fc;
+      }
       let isInteractive = true;
 
       if (cell.terrain === TERRAIN.HIGH_GROUND) {
         topY = 0.85;        // Elevated High Ground: +0.55 higher than ground, clear step without blocking view
         height = 1.15;
-        topColor = 0x054875;
-        emissiveColor = 0x0284c7;
-        edgeColor = 0x38bdf8;
+        topColor = 0x0b3b60;
+        emissiveColor = 0x0369a1;
+        edgeColor = 0xfbbf24;
       } else if (cell.terrain === TERRAIN.OBSTACLE) {
         topY = 1.25;        // Compact Barrier Monolith: +0.95 higher, clearly distinct obstacle without obscuring behind
         height = 1.55;
@@ -5275,9 +5281,14 @@ class HexBastionGame {
         group.position.y = targetBaseY + Math.sin(unit.moveProgress * Math.PI) * 0.4;
       } else {
         const worldPos = this.hexToWorld3D(unit.q, unit.r);
+        const nowSec = performance.now() / 1000;
+        const activeId = (this.isCtbMode() && this.ctbEngine) ? this.ctbEngine.activeUnitId : null;
+        const isActive = !!(activeId && unit.ctbId === activeId);
+        const bobAmp = isActive ? 0.075 : 0.032;
+        const bob = Math.sin(nowSec * (isActive ? 3.8 : 2.3) + unit.q * 0.8 + unit.r * 1.1) * bobAmp;
         group.position.x = worldPos.x;
         group.position.z = worldPos.z;
-        group.position.y = targetBaseY;
+        group.position.y = targetBaseY + Math.max(0, bob);
       }
 
       // Stage 2: Knockback & Hit Flash animation
@@ -5808,6 +5819,7 @@ class HexBastionGame {
       }
     }
   }
+
 
 
 
@@ -6578,6 +6590,7 @@ class HexBastionGame {
 
 
 
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -6650,6 +6663,7 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
 
 
 
@@ -7018,6 +7032,7 @@ class HexBastionGame {
       }
     }, 850);
   }
+
 
 
 
@@ -7668,6 +7683,7 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
 
 
 
@@ -9459,6 +9475,7 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
 
 
 
