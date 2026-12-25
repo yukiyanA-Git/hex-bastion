@@ -1,0 +1,13 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "hex_bastion_rooms": {
+      ".indexOn": ["createdAt", "status"],
+      "$roomId": {
+        ".read": true,
+        ".write": true
+      }
+    }
+  }
+}
