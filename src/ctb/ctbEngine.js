@@ -13,7 +13,8 @@ import {
   CTB_CARDS_DB,
   CTB_GIMMICKS,
   CTB_STAGES,
-  CTB_UNIT_CONFIGS
+  CTB_UNIT_CONFIGS,
+  DEFAULT_CTB_DECK
 } from './ctbConfig.js';
 
 export function ctbHexDist(a, b) {
@@ -59,9 +60,43 @@ export class CtbTacticsEngine {
     this.totalDamageDealt = 0;
     this.hasMovedThisTurn = false;
     this.boostPadCooldowns = new Map();
+    this.turnCardWeight = 0;
+    this.turnCardUsed = false;
+    this.teamStealthTurns = { ally: 0, enemy: 0 };
+    this.fortressBuffs = [];
+    this.spyRevealed = { ally: false, enemy: false };
+    this.spyState = {
+      ally: { active: false, consumedCopy: false },
+      enemy: { active: false, consumedCopy: false },
+      cancelled: false,
+      pendingTrigger: null
+    };
+    this.spyPendingSwap = null;
+    this.lastSpyForcedTrigger = null;
   }
 
-  reset(grid, hexToWorldFn, stageId = null) {
+  _pickRandomDeck(count = 3) {
+    const ids = CTB_CARDS_DB.map((c) => c.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    return ids.slice(0, count);
+  }
+
+  _normalizeDeck(deckIds) {
+    const validIds = new Set(CTB_CARDS_DB.map((c) => c.id));
+    if (Array.isArray(deckIds)) {
+      const unique = [];
+      for (const id of deckIds) {
+        if (validIds.has(id) && !unique.includes(id)) unique.push(id);
+      }
+      if (unique.length === 3) return unique;
+    }
+    return [...DEFAULT_CTB_DECK];
+  }
+
+  reset(grid, hexToWorldFn, stageId = null, decks = null) {
     if (stageId && CTB_STAGES[stageId]) {
       this.stage = CTB_STAGES[stageId];
     }
@@ -72,6 +107,19 @@ export class CtbTacticsEngine {
     this.totalDamageDealt = 0;
     this.hasMovedThisTurn = false;
     this.boostPadCooldowns.clear();
+    this.turnCardWeight = 0;
+    this.turnCardUsed = false;
+    this.teamStealthTurns = { ally: 0, enemy: 0 };
+    this.fortressBuffs = [];
+    this.spyRevealed = { ally: false, enemy: false };
+    this.spyState = {
+      ally: { active: false, consumedCopy: false },
+      enemy: { active: false, consumedCopy: false },
+      cancelled: false,
+      pendingTrigger: null
+    };
+    this.spyPendingSwap = null;
+    this.lastSpyForcedTrigger = null;
 
     const s = this.stage;
     this.cores = {
@@ -102,6 +150,9 @@ export class CtbTacticsEngine {
         ct: Math.round((100 / cfg.speed) * 10) + initOffset,
         alive: true,
         speedBuffTurns: 0,
+        snipeRangeTurns: 0,
+        invincibleHits: 0,
+        stealthed: false,
         quickStepActive: false,
         overdriveActive: false,
         skillUsed: false,
@@ -116,9 +167,19 @@ export class CtbTacticsEngine {
       ...s.enemySpawns.map((sp, i) => spawn(`enemy_${sp.kind}_${i}`, 'enemy', sp, 2))
     ];
 
+    const allyDeckIds = this._normalizeDeck(decks?.ally);
+    const enemyDeckIds = decks?.enemy && Array.isArray(decks.enemy) && decks.enemy.length === 3
+      ? this._normalizeDeck(decks.enemy)
+      : this._pickRandomDeck(3);
+
+    const buildDeckCards = (team, ids) => ids.map((id) => {
+      const def = CTB_CARDS_DB.find((c) => c.id === id);
+      return { ...def, instanceId: `ctb_${team}_${def.id}`, used: false };
+    });
+
     this.cardsByTeam = {
-      ally: CTB_CARDS_DB.map((c) => ({ ...c, instanceId: `ctb_ally_${c.id}`, used: false })),
-      enemy: CTB_CARDS_DB.map((c) => ({ ...c, instanceId: `ctb_enemy_${c.id}`, used: false }))
+      ally: buildDeckCards('ally', allyDeckIds),
+      enemy: buildDeckCards('enemy', enemyDeckIds)
     };
     this.cards = this.cardsByTeam.ally;
 
@@ -164,7 +225,9 @@ export class CtbTacticsEngine {
   }
 
   getEffectiveRange(unit) {
-    return unit.attackRange + (this.isHighGround(unit.q, unit.r) ? CTB_GIMMICKS.HIGH_GROUND.rangeBonus : 0);
+    return unit.attackRange
+      + (this.isHighGround(unit.q, unit.r) ? CTB_GIMMICKS.HIGH_GROUND.rangeBonus : 0)
+      + (unit.snipeRangeTurns > 0 ? 2 : 0);
   }
 
   getEffectiveAtk(unit) {
@@ -203,11 +266,27 @@ export class CtbTacticsEngine {
     }
     this.activeUnitId = next.id;
     this.hasMovedThisTurn = false;
+    this.turnCardWeight = 0;
+    this.turnCardUsed = false;
+    this.spyPendingSwap = null;
+    this.lastSpyForcedTrigger = null;
     next.stanceActive = false; // Reflector stance lasts until its next turn begins
+
+    // Spy Satellite: forced copy on next turn of the spying team (ignores sealed)
+    if (
+      this.spyState?.pendingTrigger &&
+      !this.spyState.cancelled &&
+      this.spyState.pendingTrigger.targetTeam === next.team
+    ) {
+      const pending = this.spyState.pendingTrigger;
+      this.spyState.pendingTrigger = null;
+      this.lastSpyForcedTrigger = this._triggerSpyCopyOnUnit(next, pending.cardId);
+    }
+
     return next;
   }
 
-  getCtbTimeline(count = 8, previewCost = undefined, previewHyperBoost = false) {
+  getCtbTimeline(count = 8, previewCost = undefined, previewHyperBoost = false, previewWeight = 0) {
     const alive = this.units.filter((u) => u.alive);
     if (alive.length === 0) return [];
 
@@ -243,9 +322,11 @@ export class CtbTacticsEngine {
       });
 
       const baseCost = previewCost !== undefined ? previewCost : CTB_UNIT_CONFIGS[activeNode.unit.kind].attackCost;
-      const wait = Math.max(15, Math.round((baseCost / activeNode.spd) * 10));
+      const wait = Math.max(15, Math.round((baseCost / activeNode.spd) * 10))
+        + (this.turnCardWeight || 0)
+        + (previewWeight || 0);
       activeNode.ct += wait;
-      activeNode.isPreviewTarget = previewCost !== undefined;
+      activeNode.isPreviewTarget = previewCost !== undefined || previewWeight > 0;
     }
 
     while (entries.length < count) {
@@ -361,12 +442,18 @@ export class CtbTacticsEngine {
   }
 
   getValidAttackTargets(u, dirOverride = undefined) {
+    const cfg = CTB_UNIT_CONFIGS[u.kind];
+    const isSingleTarget = !cfg.piercing && !cfg.aoeCone;
     const zone = this.getAttackZoneForUnit(u, dirOverride);
     const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
     const enemyCore = this.cores[enemyTeam];
     return zone.filter((hex) => {
       if (hex.q === enemyCore.q && hex.r === enemyCore.r && enemyCore.hp > 0) return true;
-      return this.units.some((t) => t.alive && t.team === enemyTeam && t.q === hex.q && t.r === hex.r);
+      return this.units.some((t) => {
+        if (!t.alive || t.team !== enemyTeam || t.q !== hex.q || t.r !== hex.r) return false;
+        if (isSingleTarget && t.stealthed) return false;
+        return true;
+      });
     });
   }
 
@@ -375,13 +462,48 @@ export class CtbTacticsEngine {
     if (boostPadTriggered) {
       wait = Math.max(15, Math.round(wait * (1 - CTB_GIMMICKS.BOOST_PAD.ctReductionRatio)));
     }
+    wait += (this.turnCardWeight || 0);
     u.ct += wait;
     if (u.speedBuffTurns > 0) u.speedBuffTurns -= 1;
+    if (u.snipeRangeTurns > 0) u.snipeRangeTurns -= 1;
     u.quickStepActive = false;
     u.overdriveActive = false;
     u.sealed = false; // Seal expires at the end of the sealed unit's turn
     this.hasMovedThisTurn = false;
+    this.turnCardWeight = 0;
+    this.turnCardUsed = false;
+    this.spyPendingSwap = null;
     this.turnCount += 1;
+
+    // Global turn ticks: Stealth (5 global turns) & Fortress (10 global turns)
+    for (const tm of ['ally', 'enemy']) {
+      if (this.teamStealthTurns[tm] > 0) {
+        this.teamStealthTurns[tm] -= 1;
+        if (this.teamStealthTurns[tm] <= 0) {
+          this.teamStealthTurns[tm] = 0;
+          for (const unit of this.units) {
+            if (unit.team === tm) unit.stealthed = false;
+          }
+        }
+      }
+    }
+
+    if (this.fortressBuffs.length > 0) {
+      const remaining = [];
+      for (const fb of this.fortressBuffs) {
+        fb.remainingGlobalTurns -= 1;
+        if (fb.remainingGlobalTurns <= 0) {
+          const fu = this.getUnit(fb.unitId);
+          if (fu && fu.alive) {
+            fu.maxHp = Math.max(10, fu.maxHp - fb.appliedHpBonus);
+            fu.hp = Math.min(fu.hp, fu.maxHp);
+          }
+        } else {
+          remaining.push(fb);
+        }
+      }
+      this.fortressBuffs = remaining;
+    }
 
     // Tick boost pad cooldowns
     this.boostPadCooldowns.forEach((val, key) => {
@@ -438,14 +560,9 @@ export class CtbTacticsEngine {
     u._boostTriggeredThisTurn = boostTriggered;
 
     const usedQuickStep = u.quickStepActive;
-    if (usedQuickStep) {
-      const qsCard = this.getCardsForTeam(u.team).find((c) => c.id === 'quick_step' && !c.used);
-      if (qsCard) qsCard.used = true;
-    }
 
     if (endTurnImmediately) {
-      const cost = usedQuickStep ? CTB_ACTION_COSTS.quick_step_move : CTB_ACTION_COSTS.move;
-      this.finishUnitTurn(u, cost, boostTriggered);
+      this.finishUnitTurn(u, CTB_ACTION_COSTS.move, boostTriggered);
       u._boostTriggeredThisTurn = false;
     }
 
@@ -455,10 +572,9 @@ export class CtbTacticsEngine {
   executePostMoveWait() {
     const u = this.getActiveUnit();
     if (!u || this.winner) return { ok: false };
-    const cost = u.quickStepActive ? CTB_ACTION_COSTS.quick_step_move : CTB_ACTION_COSTS.move;
     const boost = !!u._boostTriggeredThisTurn;
     u._boostTriggeredThisTurn = false;
-    this.finishUnitTurn(u, cost, boost);
+    this.finishUnitTurn(u, CTB_ACTION_COSTS.move, boost);
     return { ok: true, unit: u };
   }
 
@@ -519,6 +635,13 @@ export class CtbTacticsEngine {
     let killed = false;
     let reversed = false;
     let reflectedRotateDir = null;
+    let invincibleBlocked = false;
+
+    if (victim.invincibleHits > 0 && dmg > 0) {
+      victim.invincibleHits -= 1;
+      dmg = 0;
+      invincibleBlocked = true;
+    }
 
     if (dmg > 0) {
       victim.hp = Math.max(0, victim.hp - dmg);
@@ -560,6 +683,7 @@ export class CtbTacticsEngine {
       damage: dmg,
       killed,
       reversed,
+      invincibleBlocked,
       newTeam: victim.team,
       newDir: victim.dir,
       reflectedRotateDir
@@ -631,13 +755,12 @@ export class CtbTacticsEngine {
 
     if (hits.length === 0) return null;
 
-    const lastHex = (cfg.piercing || cfg.aoeCone) ? zone[zone.length - 1] : targetHex;
-    if (u.overdriveActive) {
-      const odCard = this.getCardsForTeam(u.team).find((c) => c.id === 'overdrive' && !c.used);
-      if (odCard) odCard.used = true;
-    }
+    // Attacking breaks stealth on the attacker
+    u.stealthed = false;
 
-    let cost = u.overdriveActive ? CTB_ACTION_COSTS.overdrive_attack : cfg.attackCost;
+    const lastHex = (cfg.piercing || cfg.aoeCone) ? zone[zone.length - 1] : targetHex;
+
+    let cost = cfg.attackCost;
     if (this.hasMovedThisTurn) {
       cost += CTB_ACTION_COSTS.move;
     }
@@ -738,7 +861,7 @@ export class CtbTacticsEngine {
       return targets;
     }
     if (cfg.skill.id === 'ironclad_drain') {
-      return enemies.filter((e) => ctbHexDist(u, e) === 1).map((e) => ({ q: e.q, r: e.r }));
+      return enemies.filter((e) => !e.stealthed && ctbHexDist(u, e) === 1).map((e) => ({ q: e.q, r: e.r }));
     }
     return [];
   }
@@ -815,12 +938,9 @@ export class CtbTacticsEngine {
     }
 
     u.skillUsed = true;
-    if (u.overdriveActive) {
-      const odCard = this.getCardsForTeam(u.team).find((c) => c.id === 'overdrive' && !c.used);
-      if (odCard) odCard.used = true;
-    }
+    u.stealthed = false;
 
-    let cost = u.overdriveActive ? CTB_ACTION_COSTS.overdrive_attack : cfg.attackCost;
+    let cost = cfg.attackCost;
     if (this.hasMovedThisTurn) {
       cost += CTB_ACTION_COSTS.move;
     }
@@ -839,46 +959,216 @@ export class CtbTacticsEngine {
     };
   }
 
-  useCard(cardId, team = 'ally') {
+  getValidCardTargets(cardId, team = 'ally') {
     const u = this.getActiveUnit();
-    if (!u || u.team !== team || u.sealed || this.winner) return { ok: false };
+    if (!u || u.team !== team) return [];
+    const teamUnits = this.units.filter((unit) => unit.alive && unit.team === team);
+    if (cardId === 'invincible' || cardId === 'snipe_range' || cardId === 'fortress') {
+      return teamUnits.map((unit) => ({ q: unit.q, r: unit.r, unitId: unit.id }));
+    }
+    if (cardId === 'position_swap') {
+      return teamUnits.filter((unit) => unit.id !== u.id).map((unit) => ({ q: unit.q, r: unit.r, unitId: unit.id }));
+    }
+    return [];
+  }
+
+  canUseCard(cardId, team = 'ally') {
+    const u = this.getActiveUnit();
+    if (!u || u.team !== team || u.sealed || this.turnCardUsed || this.winner || this.spyPendingSwap) return false;
     const card = this.getCardsForTeam(team).find((c) => c.id === cardId && !c.used);
-    if (!card) return { ok: false };
+    if (!card) return false;
+    if (cardId === 'position_swap') {
+      return this.units.some((other) => other.alive && other.team === team && other.id !== u.id);
+    }
+    return true;
+  }
+
+  _applyCardEffect(cardDef, caster, team, targetHex = null) {
+    const cardId = cardDef.id;
+    const findTeamUnitAt = (hex) => {
+      if (!hex) return null;
+      return this.units.find((unit) => unit.alive && unit.team === team && unit.q === hex.q && unit.r === hex.r) || null;
+    };
 
     if (cardId === 'hyper_boost') {
-      u.quickStepActive = false;
-      u.overdriveActive = false;
-      card.used = true;
       for (const ally of this.units) {
         if (!ally.alive || ally.team !== team) continue;
-        if (ally.id !== u.id) {
+        if (ally.id !== caster.id) {
           ally.speedBuffTurns = 2;
           ally.ct = Math.max(5, Math.round(ally.ct * 0.7));
         }
       }
-      const boost = !!u._boostTriggeredThisTurn;
-      u._boostTriggeredThisTurn = false;
-      this.finishUnitTurn(u, CTB_ACTION_COSTS.hyper_boost, boost);
-      return { ok: true, card, caster: u };
+      return { affectedUnits: this.units.filter((a) => a.alive && a.team === team && a.id !== caster.id) };
     }
 
     if (cardId === 'quick_step') {
-      u.overdriveActive = false;
-      u.quickStepActive = true;
-      return { ok: true, card, caster: u };
+      caster.quickStepActive = true;
+      return { targetUnit: caster };
     }
 
     if (cardId === 'overdrive') {
-      const hasAttack = this.getValidAttackTargets(u).length > 0;
-      const cfg = CTB_UNIT_CONFIGS[u.kind];
-      const hasAtkSkill = cfg.skill && cfg.skill.category === 'attack' && this.canUseSkill(u);
-      if (!hasAttack && !hasAtkSkill) return { ok: false };
-      u.quickStepActive = false;
-      u.overdriveActive = true;
-      return { ok: true, card, caster: u };
+      caster.overdriveActive = true;
+      return { targetUnit: caster };
     }
 
-    return { ok: false };
+    if (cardId === 'stealth') {
+      this.teamStealthTurns[team] = 5;
+      for (const unit of this.units) {
+        if (unit.alive && unit.team === team) {
+          unit.stealthed = true;
+        }
+      }
+      return { stealthTurns: 5 };
+    }
+
+    if (cardId === 'invincible') {
+      const target = findTeamUnitAt(targetHex) || caster;
+      target.invincibleHits = 2;
+      return { targetUnit: target };
+    }
+
+    if (cardId === 'snipe_range') {
+      const target = findTeamUnitAt(targetHex) || caster;
+      target.snipeRangeTurns = 3;
+      return { targetUnit: target };
+    }
+
+    if (cardId === 'position_swap') {
+      const target = findTeamUnitAt(targetHex);
+      if (!target || target.id === caster.id) return null;
+      const oldQ = caster.q;
+      const oldR = caster.r;
+      caster.q = target.q;
+      caster.r = target.r;
+      caster.key = `${caster.q},${caster.r}`;
+      target.q = oldQ;
+      target.r = oldR;
+      target.key = `${target.q},${target.r}`;
+      return { targetUnit: target };
+    }
+
+    if (cardId === 'turn_shuffle') {
+      const alive = this.units.filter((unit) => unit.alive);
+      if (alive.length >= 2) {
+        const cts = alive.map((unit) => unit.ct);
+        for (let i = cts.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [cts[i], cts[j]] = [cts[j], cts[i]];
+        }
+        // Avoid identical order when CTs have distinct values
+        if (alive.every((unit, idx) => unit.ct === cts[idx]) && new Set(cts).size > 1) {
+          cts.push(cts.shift());
+        }
+        alive.forEach((unit, idx) => {
+          unit.ct = cts[idx];
+        });
+      }
+      return { shuffledCount: alive.length };
+    }
+
+    if (cardId === 'spy_satellite') {
+      this.spyRevealed[team] = true;
+      this.spyState[team].active = true;
+      if (this.spyState.ally.active && this.spyState.enemy.active) {
+        this.spyState.cancelled = true;
+        this.spyState.pendingTrigger = null;
+      }
+      return { revealed: true, cancelled: this.spyState.cancelled };
+    }
+
+    if (cardId === 'fortress') {
+      const target = findTeamUnitAt(targetHex) || caster;
+      const existing = this.fortressBuffs.find((fb) => fb.unitId === target.id);
+      if (existing) {
+        existing.remainingGlobalTurns = 10;
+        existing.q = target.q;
+        existing.r = target.r;
+        return { targetUnit: target, bonusHp: 0 };
+      }
+      const bonus = Math.max(1, Math.round(target.maxHp * 0.25));
+      target.maxHp += bonus;
+      target.hp += bonus;
+      this.fortressBuffs.push({
+        id: `fortress_${target.id}`,
+        team,
+        unitId: target.id,
+        q: target.q,
+        r: target.r,
+        remainingGlobalTurns: 10,
+        appliedHpBonus: bonus
+      });
+      return { targetUnit: target, bonusHp: bonus };
+    }
+
+    return null;
+  }
+
+  _triggerSpyCopyOnUnit(u, cardId) {
+    const cardDef = CTB_CARDS_DB.find((c) => c.id === cardId);
+    if (!cardDef) return null;
+
+    this.turnCardUsed = true;
+    this.turnCardWeight += cardDef.weight;
+
+    if (cardId === 'position_swap') {
+      const candidates = this.getValidCardTargets('position_swap', u.team);
+      if (candidates.length === 0) {
+        return { triggered: true, card: cardDef, unit: u, awaitingSwapTarget: false, noSwapTarget: true };
+      }
+      this.spyPendingSwap = { team: u.team, unitId: u.id, card: cardDef };
+      return { triggered: true, card: cardDef, unit: u, awaitingSwapTarget: true };
+    }
+
+    const autoTarget = (cardId === 'invincible' || cardId === 'snipe_range' || cardId === 'fortress')
+      ? { q: u.q, r: u.r }
+      : null;
+    const effectResult = this._applyCardEffect(cardDef, u, u.team, autoTarget);
+    return { triggered: true, card: cardDef, unit: u, awaitingSwapTarget: false, ...(effectResult || {}) };
+  }
+
+  resolveSpyPendingSwap(targetHex) {
+    if (!this.spyPendingSwap) return { ok: false };
+    const u = this.getActiveUnit();
+    const { team, card } = this.spyPendingSwap;
+    if (!u || u.team !== team) return { ok: false };
+    const res = this._applyCardEffect(card, u, team, targetHex);
+    if (!res) return { ok: false };
+    this.spyPendingSwap = null;
+    return { ok: true, card, caster: u, ...res };
+  }
+
+  useCard(cardId, team = 'ally', targetHex = null) {
+    if (!this.canUseCard(cardId, team)) return { ok: false };
+    const u = this.getActiveUnit();
+    const card = this.getCardsForTeam(team).find((c) => c.id === cardId && !c.used);
+
+    const validTargets = this.getValidCardTargets(cardId, team);
+    if (validTargets.length > 0) {
+      if (!targetHex || !validTargets.some((t) => t.q === targetHex.q && t.r === targetHex.r)) {
+        return { ok: false };
+      }
+    }
+
+    const effectResult = this._applyCardEffect(card, u, team, targetHex);
+    if (!effectResult) return { ok: false };
+
+    card.used = true;
+    this.turnCardUsed = true;
+    this.turnCardWeight += card.weight;
+
+    // Trigger opponent's Spy Satellite copy queue if active and not cancelled
+    const oppTeam = team === 'ally' ? 'enemy' : 'ally';
+    if (
+      cardId !== 'spy_satellite' &&
+      !this.spyState.cancelled &&
+      this.spyState[oppTeam].active &&
+      !this.spyState[oppTeam].consumedCopy
+    ) {
+      this.spyState[oppTeam].consumedCopy = true;
+      this.spyState.pendingTrigger = { targetTeam: oppTeam, cardId };
+    }
+
+    return { ok: true, card, caster: u, ...effectResult };
   }
 
   /**
@@ -896,6 +1186,65 @@ export class CtbTacticsEngine {
     const allyCore = this.cores.ally;
     const enemyCore = this.cores.enemy;
     const allies = this.units.filter((a) => a.alive && a.team === 'ally');
+    const enemies = this.units.filter((e) => e.alive && e.team === 'enemy');
+
+    // -1. Resolve Spy Satellite forced position_swap if pending
+    if (this.spyPendingSwap && this.spyPendingSwap.team === 'enemy') {
+      const others = enemies.filter((e) => e.id !== u.id);
+      if (others.length > 0) {
+        others.sort((a, b) => ctbHexDist(a, enemyCore) - ctbHexDist(b, enemyCore));
+        return { action: 'spy_swap', targetHex: { q: others[0].q, r: others[0].r } };
+      }
+    }
+
+    // -0.5. CPU Card Check (1 card per turn, ignores if sealed or already used)
+    if (!u.sealed && !this.turnCardUsed) {
+      const availCards = this.getCardsForTeam('enemy').filter((c) => !c.used && this.canUseCard(c.id, 'enemy'));
+      for (const card of availCards) {
+        if (card.id === 'spy_satellite') {
+          return { action: 'use_card', cardId: card.id, targetHex: null };
+        }
+        if (card.id === 'invincible') {
+          const cand = [...enemies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).find((e) => e.invincibleHits === 0);
+          if (cand) return { action: 'use_card', cardId: card.id, targetHex: { q: cand.q, r: cand.r } };
+        }
+        if (card.id === 'fortress') {
+          const cand = [...enemies].find((e) => !this.fortressBuffs.some((fb) => fb.unitId === e.id));
+          if (cand) return { action: 'use_card', cardId: card.id, targetHex: { q: cand.q, r: cand.r } };
+        }
+        if (card.id === 'stealth' && this.teamStealthTurns.enemy === 0) {
+          return { action: 'use_card', cardId: card.id, targetHex: null };
+        }
+        if (card.id === 'hyper_boost' && enemies.length >= 2) {
+          return { action: 'use_card', cardId: card.id, targetHex: null };
+        }
+        if (card.id === 'snipe_range') {
+          const cand = enemies.find((e) => e.snipeRangeTurns === 0 && (e.kind === 'railgun' || e.kind === 'spread')) || (u.snipeRangeTurns === 0 ? u : null);
+          if (cand) return { action: 'use_card', cardId: card.id, targetHex: { q: cand.q, r: cand.r } };
+        }
+        if (card.id === 'overdrive') {
+          const hasAtk = this.getValidAttackTargets(u).length > 0;
+          const hasAtkSkill = cfg.skill && cfg.skill.category === 'attack' && this.canUseSkill(u);
+          if (hasAtk || hasAtkSkill) return { action: 'use_card', cardId: card.id, targetHex: null };
+        }
+        if (card.id === 'quick_step' && !this.hasMovedThisTurn && this.getValidAttackTargets(u).length === 0) {
+          return { action: 'use_card', cardId: card.id, targetHex: null };
+        }
+        if (card.id === 'turn_shuffle') {
+          const tl = this.getCtbTimeline(4);
+          if (tl.length >= 3 && tl[1].team === 'ally' && tl[2].team === 'ally') {
+            return { action: 'use_card', cardId: card.id, targetHex: null };
+          }
+        }
+        if (card.id === 'position_swap' && u.hp <= u.maxHp * 0.4) {
+          const healthier = enemies.filter((e) => e.id !== u.id && e.hp > u.hp);
+          if (healthier.length > 0) {
+            healthier.sort((a, b) => ctbHexDist(a, enemyCore) - ctbHexDist(b, enemyCore));
+            return { action: 'use_card', cardId: card.id, targetHex: { q: healthier[0].q, r: healthier[0].r } };
+          }
+        }
+      }
+    }
 
     // 0. CPU Skill Check (Support skills before moving/acting, Attack skills when condition met)
     if (this.canUseSkill(u) && cfg.skill) {

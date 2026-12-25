@@ -2252,6 +2252,125 @@ body {
     padding: 4px 5px;
     font-size: 0.66rem;
   }
+  .ctb-deck-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .ctb-deck-card {
+    padding: 5px 6px;
+  }
+}
+
+/* Phase 2: 3-Card Deck Picker & Timeline Inspect & Global Effects */
+.ctb-deck-picker {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(10, 18, 34, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  text-align: left;
+}
+.ctb-deck-picker-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  gap: 8px;
+}
+.ctb-deck-count-badge {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.5);
+}
+.ctb-deck-count-badge.invalid {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.6);
+}
+.ctb-deck-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.ctb-deck-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.ctb-deck-card:hover {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(30, 41, 59, 0.9);
+}
+.ctb-deck-card.selected {
+  border-color: #38bdf8;
+  background: rgba(14, 116, 144, 0.38);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+}
+.ctb-deck-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  gap: 3px;
+}
+.ctb-deck-card-weight {
+  font-size: 0.62rem;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(250, 204, 21, 0.18);
+  color: #fde047;
+  white-space: nowrap;
+}
+.ctb-deck-card-desc {
+  font-size: 0.62rem;
+  color: #94a3b8;
+  line-height: 1.25;
+}
+.ctb-slot {
+  cursor: pointer;
+}
+.ctb-slot.selected-inspect {
+  outline: 2px solid #e0f2fe;
+  box-shadow: 0 0 10px rgba(224, 242, 254, 0.6);
+}
+.ctb-global-effects {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+  white-space: nowrap;
+}
+.ctb-card-dur {
+  font-size: 0.6rem;
+  color: #7dd3fc;
+  font-weight: 700;
+}
+
+@media (max-width: 768px) {
+  .ctb-deck-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .ctb-deck-card {
+    padding: 5px 6px;
+  }
 }
 
 

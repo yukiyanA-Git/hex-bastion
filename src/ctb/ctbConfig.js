@@ -7,10 +7,7 @@
 export const CTB_ACTION_COSTS = {
   move: 55,
   rotate: 50,
-  wait: 50,
-  hyper_boost: 185,
-  quick_step_move: 110,
-  overdrive_attack: 170
+  wait: 50
 };
 
 export const CTB_GIMMICKS = {
@@ -214,33 +211,148 @@ export const CTB_UNIT_CONFIGS = {
   }
 };
 
+export const DEFAULT_CTB_DECK = ['hyper_boost', 'quick_step', 'overdrive'];
+
 export const CTB_CARDS_DB = [
   {
     id: 'hyper_boost',
     nameJa: 'ハイパーブースト',
+    animalJa: 'チーター',
     icon: '🐆',
-    weightLabel: '超重',
+    weight: 70,
+    weightLabel: '+70',
     weightClass: 'ultra',
-    ctCost: CTB_ACTION_COSTS.hyper_boost,
-    descJa: '味方全員の素早さ+35%(2T)＆CT30%前進。使用者は大幅遅延。'
+    targetType: 'none',
+    durationType: 'unit_turns',
+    durationCount: 2,
+    durationLabel: '各味方2回',
+    descJa: '使用者以外の味方全員のCT30%前進＋素早さ+35%（各味方の次の2回行動まで）。重さ+70。'
   },
   {
     id: 'quick_step',
     nameJa: 'クイックステップ',
+    animalJa: '兎',
     icon: '🐇',
-    weightLabel: '重',
-    weightClass: 'heavy',
-    ctCost: CTB_ACTION_COSTS.quick_step_move,
-    descJa: 'この番の移動範囲+2＆移動後に続けて攻撃可能（CT増）。'
+    weight: 35,
+    weightLabel: '+35',
+    weightClass: 'medium',
+    targetType: 'none',
+    durationType: 'self_turn',
+    durationCount: 1,
+    durationLabel: 'この番',
+    descJa: 'この番の移動範囲+2、移動後に攻撃可能。重さ+35。'
   },
   {
     id: 'overdrive',
     nameJa: 'オーバードライブ',
-    icon: '🔥',
-    weightLabel: '超重',
-    weightClass: 'ultra',
-    ctCost: CTB_ACTION_COSTS.overdrive_attack,
-    descJa: 'この番の攻撃力+40%で一撃（使用者は大幅遅延）。'
+    animalJa: 'ライオン',
+    icon: '🦁',
+    weight: 50,
+    weightLabel: '+50',
+    weightClass: 'heavy',
+    targetType: 'none',
+    durationType: 'self_turn',
+    durationCount: 1,
+    durationLabel: 'この番',
+    descJa: 'この番の攻撃力+40%（攻撃型スキルにも乗る）。重さ+50。'
+  },
+  {
+    id: 'stealth',
+    nameJa: 'ステルス',
+    animalJa: 'カメレオン',
+    icon: '🦎',
+    weight: 50,
+    weightLabel: '+50',
+    weightClass: 'heavy',
+    targetType: 'none',
+    durationType: 'global_turns',
+    durationCount: 5,
+    durationLabel: '全体5回',
+    descJa: '味方全員が単体攻撃・単体対象スキルの対象外（範囲・コアは無効／攻撃した駒は解除）。全体5回行動まで。重さ+50。'
+  },
+  {
+    id: 'invincible',
+    nameJa: 'インビンシブル',
+    animalJa: 'ゴリラ',
+    icon: '🦍',
+    weight: 45,
+    weightLabel: '+45',
+    weightClass: 'heavy',
+    targetType: 'ally',
+    durationType: 'hits',
+    durationCount: 2,
+    durationLabel: '被弾2回',
+    descJa: '味方1体（自分可）が攻撃を2回受けても0ダメージ（封印等攻撃以外は通る／0ダメは反転しない）。重さ+45。'
+  },
+  {
+    id: 'snipe_range',
+    nameJa: 'スナイプレンジ',
+    animalJa: '鷹',
+    icon: '🦅',
+    weight: 30,
+    weightLabel: '+30',
+    weightClass: 'light',
+    targetType: 'ally',
+    durationType: 'unit_turns',
+    durationCount: 3,
+    durationLabel: '対象3回',
+    descJa: '味方1体（自分可）の射程+2（対象の次の3回行動まで）。重さ+30。'
+  },
+  {
+    id: 'position_swap',
+    nameJa: 'ポジションスワップ',
+    animalJa: 'タヌキ',
+    icon: '🦝',
+    weight: 50,
+    weightLabel: '+50',
+    weightClass: 'heavy',
+    targetType: 'ally_other',
+    durationType: 'instant',
+    durationCount: 0,
+    durationLabel: '即時',
+    descJa: '行動中の駒と他の味方1体の位置を入れ替える（向き・CTそのまま、入れ替え後も行動可）。重さ+50。'
+  },
+  {
+    id: 'turn_shuffle',
+    nameJa: 'ターンシャッフル',
+    animalJa: '狐',
+    icon: '🦊',
+    weight: 35,
+    weightLabel: '+35',
+    weightClass: 'medium',
+    targetType: 'none',
+    durationType: 'instant',
+    durationCount: 0,
+    durationLabel: '即時',
+    descJa: '敵全員のCT値を敵同士でシャッフルする（敵全体の手数は不変）。重さ+35。'
+  },
+  {
+    id: 'spy_satellite',
+    nameJa: 'スパイサテライト',
+    animalJa: '梟',
+    icon: '🦉',
+    weight: 20,
+    weightLabel: '+20',
+    weightClass: 'light',
+    targetType: 'none',
+    durationType: 'match',
+    durationCount: 0,
+    durationLabel: '試合中',
+    descJa: '相手カード可視化＆敵が最初に使ったカードを次の自軍駒に強制発動（両者使用時はコピー相殺）。重さ+20。'
+  },
+  {
+    id: 'fortress',
+    nameJa: 'フォートレス',
+    animalJa: '亀',
+    icon: '🐢',
+    weight: 35,
+    weightLabel: '+35',
+    weightClass: 'medium',
+    targetType: 'flat_hex',
+    durationType: 'global_turns',
+    durationCount: 10,
+    durationLabel: '全体10回',
+    descJa: '平地1マスを高台にする（射程+1・火力1.3倍／駒がいるマス可）。全体10回行動まで。重さ+35。'
   }
 ];
 

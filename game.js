@@ -658,10 +658,7 @@ const UNIT_VISUAL_CONFIG = {
 const CTB_ACTION_COSTS = {
   move: 55,
   rotate: 50,
-  wait: 50,
-  hyper_boost: 185,
-  quick_step_move: 110,
-  overdrive_attack: 170
+  wait: 50
 };
 
 const CTB_GIMMICKS = {
@@ -865,33 +862,148 @@ const CTB_UNIT_CONFIGS = {
   }
 };
 
+const DEFAULT_CTB_DECK = ['hyper_boost', 'quick_step', 'overdrive'];
+
 const CTB_CARDS_DB = [
   {
     id: 'hyper_boost',
     nameJa: 'ハイパーブースト',
+    animalJa: 'チーター',
     icon: '🐆',
-    weightLabel: '超重',
+    weight: 70,
+    weightLabel: '+70',
     weightClass: 'ultra',
-    ctCost: CTB_ACTION_COSTS.hyper_boost,
-    descJa: '味方全員の素早さ+35%(2T)＆CT30%前進。使用者は大幅遅延。'
+    targetType: 'none',
+    durationType: 'unit_turns',
+    durationCount: 2,
+    durationLabel: '各味方2回',
+    descJa: '使用者以外の味方全員のCT30%前進＋素早さ+35%（各味方の次の2回行動まで）。重さ+70。'
   },
   {
     id: 'quick_step',
     nameJa: 'クイックステップ',
+    animalJa: '兎',
     icon: '🐇',
-    weightLabel: '重',
-    weightClass: 'heavy',
-    ctCost: CTB_ACTION_COSTS.quick_step_move,
-    descJa: 'この番の移動範囲+2＆移動後に続けて攻撃可能（CT増）。'
+    weight: 35,
+    weightLabel: '+35',
+    weightClass: 'medium',
+    targetType: 'none',
+    durationType: 'self_turn',
+    durationCount: 1,
+    durationLabel: 'この番',
+    descJa: 'この番の移動範囲+2、移動後に攻撃可能。重さ+35。'
   },
   {
     id: 'overdrive',
     nameJa: 'オーバードライブ',
-    icon: '🔥',
-    weightLabel: '超重',
-    weightClass: 'ultra',
-    ctCost: CTB_ACTION_COSTS.overdrive_attack,
-    descJa: 'この番の攻撃力+40%で一撃（使用者は大幅遅延）。'
+    animalJa: 'ライオン',
+    icon: '🦁',
+    weight: 50,
+    weightLabel: '+50',
+    weightClass: 'heavy',
+    targetType: 'none',
+    durationType: 'self_turn',
+    durationCount: 1,
+    durationLabel: 'この番',
+    descJa: 'この番の攻撃力+40%（攻撃型スキルにも乗る）。重さ+50。'
+  },
+  {
+    id: 'stealth',
+    nameJa: 'ステルス',
+    animalJa: 'カメレオン',
+    icon: '🦎',
+    weight: 50,
+    weightLabel: '+50',
+    weightClass: 'heavy',
+    targetType: 'none',
+    durationType: 'global_turns',
+    durationCount: 5,
+    durationLabel: '全体5回',
+    descJa: '味方全員が単体攻撃・単体対象スキルの対象外（範囲・コアは無効／攻撃した駒は解除）。全体5回行動まで。重さ+50。'
+  },
+  {
+    id: 'invincible',
+    nameJa: 'インビンシブル',
+    animalJa: 'ゴリラ',
+    icon: '🦍',
+    weight: 45,
+    weightLabel: '+45',
+    weightClass: 'heavy',
+    targetType: 'ally',
+    durationType: 'hits',
+    durationCount: 2,
+    durationLabel: '被弾2回',
+    descJa: '味方1体（自分可）が攻撃を2回受けても0ダメージ（封印等攻撃以外は通る／0ダメは反転しない）。重さ+45。'
+  },
+  {
+    id: 'snipe_range',
+    nameJa: 'スナイプレンジ',
+    animalJa: '鷹',
+    icon: '🦅',
+    weight: 30,
+    weightLabel: '+30',
+    weightClass: 'light',
+    targetType: 'ally',
+    durationType: 'unit_turns',
+    durationCount: 3,
+    durationLabel: '対象3回',
+    descJa: '味方1体（自分可）の射程+2（対象の次の3回行動まで）。重さ+30。'
+  },
+  {
+    id: 'position_swap',
+    nameJa: 'ポジションスワップ',
+    animalJa: 'タヌキ',
+    icon: '🦝',
+    weight: 50,
+    weightLabel: '+50',
+    weightClass: 'heavy',
+    targetType: 'ally_other',
+    durationType: 'instant',
+    durationCount: 0,
+    durationLabel: '即時',
+    descJa: '行動中の駒と他の味方1体の位置を入れ替える（向き・CTそのまま、入れ替え後も行動可）。重さ+50。'
+  },
+  {
+    id: 'turn_shuffle',
+    nameJa: 'ターンシャッフル',
+    animalJa: '狐',
+    icon: '🦊',
+    weight: 35,
+    weightLabel: '+35',
+    weightClass: 'medium',
+    targetType: 'none',
+    durationType: 'instant',
+    durationCount: 0,
+    durationLabel: '即時',
+    descJa: '敵全員のCT値を敵同士でシャッフルする（敵全体の手数は不変）。重さ+35。'
+  },
+  {
+    id: 'spy_satellite',
+    nameJa: 'スパイサテライト',
+    animalJa: '梟',
+    icon: '🦉',
+    weight: 20,
+    weightLabel: '+20',
+    weightClass: 'light',
+    targetType: 'none',
+    durationType: 'match',
+    durationCount: 0,
+    durationLabel: '試合中',
+    descJa: '相手カード可視化＆敵が最初に使ったカードを次の自軍駒に強制発動（両者使用時はコピー相殺）。重さ+20。'
+  },
+  {
+    id: 'fortress',
+    nameJa: 'フォートレス',
+    animalJa: '亀',
+    icon: '🐢',
+    weight: 35,
+    weightLabel: '+35',
+    weightClass: 'medium',
+    targetType: 'flat_hex',
+    durationType: 'global_turns',
+    durationCount: 10,
+    durationLabel: '全体10回',
+    descJa: '平地1マスを高台にする（射程+1・火力1.3倍／駒がいるマス可）。全体10回行動まで。重さ+35。'
   }
 ];
 
@@ -1085,9 +1197,43 @@ class CtbTacticsEngine {
     this.totalDamageDealt = 0;
     this.hasMovedThisTurn = false;
     this.boostPadCooldowns = new Map();
+    this.turnCardWeight = 0;
+    this.turnCardUsed = false;
+    this.teamStealthTurns = { ally: 0, enemy: 0 };
+    this.fortressBuffs = [];
+    this.spyRevealed = { ally: false, enemy: false };
+    this.spyState = {
+      ally: { active: false, consumedCopy: false },
+      enemy: { active: false, consumedCopy: false },
+      cancelled: false,
+      pendingTrigger: null
+    };
+    this.spyPendingSwap = null;
+    this.lastSpyForcedTrigger = null;
   }
 
-  reset(grid, hexToWorldFn, stageId = null) {
+  _pickRandomDeck(count = 3) {
+    const ids = CTB_CARDS_DB.map((c) => c.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    return ids.slice(0, count);
+  }
+
+  _normalizeDeck(deckIds) {
+    const validIds = new Set(CTB_CARDS_DB.map((c) => c.id));
+    if (Array.isArray(deckIds)) {
+      const unique = [];
+      for (const id of deckIds) {
+        if (validIds.has(id) && !unique.includes(id)) unique.push(id);
+      }
+      if (unique.length === 3) return unique;
+    }
+    return [...DEFAULT_CTB_DECK];
+  }
+
+  reset(grid, hexToWorldFn, stageId = null, decks = null) {
     if (stageId && CTB_STAGES[stageId]) {
       this.stage = CTB_STAGES[stageId];
     }
@@ -1098,6 +1244,19 @@ class CtbTacticsEngine {
     this.totalDamageDealt = 0;
     this.hasMovedThisTurn = false;
     this.boostPadCooldowns.clear();
+    this.turnCardWeight = 0;
+    this.turnCardUsed = false;
+    this.teamStealthTurns = { ally: 0, enemy: 0 };
+    this.fortressBuffs = [];
+    this.spyRevealed = { ally: false, enemy: false };
+    this.spyState = {
+      ally: { active: false, consumedCopy: false },
+      enemy: { active: false, consumedCopy: false },
+      cancelled: false,
+      pendingTrigger: null
+    };
+    this.spyPendingSwap = null;
+    this.lastSpyForcedTrigger = null;
 
     const s = this.stage;
     this.cores = {
@@ -1128,6 +1287,9 @@ class CtbTacticsEngine {
         ct: Math.round((100 / cfg.speed) * 10) + initOffset,
         alive: true,
         speedBuffTurns: 0,
+        snipeRangeTurns: 0,
+        invincibleHits: 0,
+        stealthed: false,
         quickStepActive: false,
         overdriveActive: false,
         skillUsed: false,
@@ -1142,9 +1304,19 @@ class CtbTacticsEngine {
       ...s.enemySpawns.map((sp, i) => spawn(`enemy_${sp.kind}_${i}`, 'enemy', sp, 2))
     ];
 
+    const allyDeckIds = this._normalizeDeck(decks?.ally);
+    const enemyDeckIds = decks?.enemy && Array.isArray(decks.enemy) && decks.enemy.length === 3
+      ? this._normalizeDeck(decks.enemy)
+      : this._pickRandomDeck(3);
+
+    const buildDeckCards = (team, ids) => ids.map((id) => {
+      const def = CTB_CARDS_DB.find((c) => c.id === id);
+      return { ...def, instanceId: `ctb_${team}_${def.id}`, used: false };
+    });
+
     this.cardsByTeam = {
-      ally: CTB_CARDS_DB.map((c) => ({ ...c, instanceId: `ctb_ally_${c.id}`, used: false })),
-      enemy: CTB_CARDS_DB.map((c) => ({ ...c, instanceId: `ctb_enemy_${c.id}`, used: false }))
+      ally: buildDeckCards('ally', allyDeckIds),
+      enemy: buildDeckCards('enemy', enemyDeckIds)
     };
     this.cards = this.cardsByTeam.ally;
 
@@ -1190,7 +1362,9 @@ class CtbTacticsEngine {
   }
 
   getEffectiveRange(unit) {
-    return unit.attackRange + (this.isHighGround(unit.q, unit.r) ? CTB_GIMMICKS.HIGH_GROUND.rangeBonus : 0);
+    return unit.attackRange
+      + (this.isHighGround(unit.q, unit.r) ? CTB_GIMMICKS.HIGH_GROUND.rangeBonus : 0)
+      + (unit.snipeRangeTurns > 0 ? 2 : 0);
   }
 
   getEffectiveAtk(unit) {
@@ -1229,11 +1403,27 @@ class CtbTacticsEngine {
     }
     this.activeUnitId = next.id;
     this.hasMovedThisTurn = false;
+    this.turnCardWeight = 0;
+    this.turnCardUsed = false;
+    this.spyPendingSwap = null;
+    this.lastSpyForcedTrigger = null;
     next.stanceActive = false; // Reflector stance lasts until its next turn begins
+
+    // Spy Satellite: forced copy on next turn of the spying team (ignores sealed)
+    if (
+      this.spyState?.pendingTrigger &&
+      !this.spyState.cancelled &&
+      this.spyState.pendingTrigger.targetTeam === next.team
+    ) {
+      const pending = this.spyState.pendingTrigger;
+      this.spyState.pendingTrigger = null;
+      this.lastSpyForcedTrigger = this._triggerSpyCopyOnUnit(next, pending.cardId);
+    }
+
     return next;
   }
 
-  getCtbTimeline(count = 8, previewCost = undefined, previewHyperBoost = false) {
+  getCtbTimeline(count = 8, previewCost = undefined, previewHyperBoost = false, previewWeight = 0) {
     const alive = this.units.filter((u) => u.alive);
     if (alive.length === 0) return [];
 
@@ -1269,9 +1459,11 @@ class CtbTacticsEngine {
       });
 
       const baseCost = previewCost !== undefined ? previewCost : CTB_UNIT_CONFIGS[activeNode.unit.kind].attackCost;
-      const wait = Math.max(15, Math.round((baseCost / activeNode.spd) * 10));
+      const wait = Math.max(15, Math.round((baseCost / activeNode.spd) * 10))
+        + (this.turnCardWeight || 0)
+        + (previewWeight || 0);
       activeNode.ct += wait;
-      activeNode.isPreviewTarget = previewCost !== undefined;
+      activeNode.isPreviewTarget = previewCost !== undefined || previewWeight > 0;
     }
 
     while (entries.length < count) {
@@ -1387,12 +1579,18 @@ class CtbTacticsEngine {
   }
 
   getValidAttackTargets(u, dirOverride = undefined) {
+    const cfg = CTB_UNIT_CONFIGS[u.kind];
+    const isSingleTarget = !cfg.piercing && !cfg.aoeCone;
     const zone = this.getAttackZoneForUnit(u, dirOverride);
     const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
     const enemyCore = this.cores[enemyTeam];
     return zone.filter((hex) => {
       if (hex.q === enemyCore.q && hex.r === enemyCore.r && enemyCore.hp > 0) return true;
-      return this.units.some((t) => t.alive && t.team === enemyTeam && t.q === hex.q && t.r === hex.r);
+      return this.units.some((t) => {
+        if (!t.alive || t.team !== enemyTeam || t.q !== hex.q || t.r !== hex.r) return false;
+        if (isSingleTarget && t.stealthed) return false;
+        return true;
+      });
     });
   }
 
@@ -1401,13 +1599,48 @@ class CtbTacticsEngine {
     if (boostPadTriggered) {
       wait = Math.max(15, Math.round(wait * (1 - CTB_GIMMICKS.BOOST_PAD.ctReductionRatio)));
     }
+    wait += (this.turnCardWeight || 0);
     u.ct += wait;
     if (u.speedBuffTurns > 0) u.speedBuffTurns -= 1;
+    if (u.snipeRangeTurns > 0) u.snipeRangeTurns -= 1;
     u.quickStepActive = false;
     u.overdriveActive = false;
     u.sealed = false; // Seal expires at the end of the sealed unit's turn
     this.hasMovedThisTurn = false;
+    this.turnCardWeight = 0;
+    this.turnCardUsed = false;
+    this.spyPendingSwap = null;
     this.turnCount += 1;
+
+    // Global turn ticks: Stealth (5 global turns) & Fortress (10 global turns)
+    for (const tm of ['ally', 'enemy']) {
+      if (this.teamStealthTurns[tm] > 0) {
+        this.teamStealthTurns[tm] -= 1;
+        if (this.teamStealthTurns[tm] <= 0) {
+          this.teamStealthTurns[tm] = 0;
+          for (const unit of this.units) {
+            if (unit.team === tm) unit.stealthed = false;
+          }
+        }
+      }
+    }
+
+    if (this.fortressBuffs.length > 0) {
+      const remaining = [];
+      for (const fb of this.fortressBuffs) {
+        fb.remainingGlobalTurns -= 1;
+        if (fb.remainingGlobalTurns <= 0) {
+          const fu = this.getUnit(fb.unitId);
+          if (fu && fu.alive) {
+            fu.maxHp = Math.max(10, fu.maxHp - fb.appliedHpBonus);
+            fu.hp = Math.min(fu.hp, fu.maxHp);
+          }
+        } else {
+          remaining.push(fb);
+        }
+      }
+      this.fortressBuffs = remaining;
+    }
 
     // Tick boost pad cooldowns
     this.boostPadCooldowns.forEach((val, key) => {
@@ -1464,14 +1697,9 @@ class CtbTacticsEngine {
     u._boostTriggeredThisTurn = boostTriggered;
 
     const usedQuickStep = u.quickStepActive;
-    if (usedQuickStep) {
-      const qsCard = this.getCardsForTeam(u.team).find((c) => c.id === 'quick_step' && !c.used);
-      if (qsCard) qsCard.used = true;
-    }
 
     if (endTurnImmediately) {
-      const cost = usedQuickStep ? CTB_ACTION_COSTS.quick_step_move : CTB_ACTION_COSTS.move;
-      this.finishUnitTurn(u, cost, boostTriggered);
+      this.finishUnitTurn(u, CTB_ACTION_COSTS.move, boostTriggered);
       u._boostTriggeredThisTurn = false;
     }
 
@@ -1481,10 +1709,9 @@ class CtbTacticsEngine {
   executePostMoveWait() {
     const u = this.getActiveUnit();
     if (!u || this.winner) return { ok: false };
-    const cost = u.quickStepActive ? CTB_ACTION_COSTS.quick_step_move : CTB_ACTION_COSTS.move;
     const boost = !!u._boostTriggeredThisTurn;
     u._boostTriggeredThisTurn = false;
-    this.finishUnitTurn(u, cost, boost);
+    this.finishUnitTurn(u, CTB_ACTION_COSTS.move, boost);
     return { ok: true, unit: u };
   }
 
@@ -1545,6 +1772,13 @@ class CtbTacticsEngine {
     let killed = false;
     let reversed = false;
     let reflectedRotateDir = null;
+    let invincibleBlocked = false;
+
+    if (victim.invincibleHits > 0 && dmg > 0) {
+      victim.invincibleHits -= 1;
+      dmg = 0;
+      invincibleBlocked = true;
+    }
 
     if (dmg > 0) {
       victim.hp = Math.max(0, victim.hp - dmg);
@@ -1586,6 +1820,7 @@ class CtbTacticsEngine {
       damage: dmg,
       killed,
       reversed,
+      invincibleBlocked,
       newTeam: victim.team,
       newDir: victim.dir,
       reflectedRotateDir
@@ -1657,13 +1892,12 @@ class CtbTacticsEngine {
 
     if (hits.length === 0) return null;
 
-    const lastHex = (cfg.piercing || cfg.aoeCone) ? zone[zone.length - 1] : targetHex;
-    if (u.overdriveActive) {
-      const odCard = this.getCardsForTeam(u.team).find((c) => c.id === 'overdrive' && !c.used);
-      if (odCard) odCard.used = true;
-    }
+    // Attacking breaks stealth on the attacker
+    u.stealthed = false;
 
-    let cost = u.overdriveActive ? CTB_ACTION_COSTS.overdrive_attack : cfg.attackCost;
+    const lastHex = (cfg.piercing || cfg.aoeCone) ? zone[zone.length - 1] : targetHex;
+
+    let cost = cfg.attackCost;
     if (this.hasMovedThisTurn) {
       cost += CTB_ACTION_COSTS.move;
     }
@@ -1764,7 +1998,7 @@ class CtbTacticsEngine {
       return targets;
     }
     if (cfg.skill.id === 'ironclad_drain') {
-      return enemies.filter((e) => ctbHexDist(u, e) === 1).map((e) => ({ q: e.q, r: e.r }));
+      return enemies.filter((e) => !e.stealthed && ctbHexDist(u, e) === 1).map((e) => ({ q: e.q, r: e.r }));
     }
     return [];
   }
@@ -1841,12 +2075,9 @@ class CtbTacticsEngine {
     }
 
     u.skillUsed = true;
-    if (u.overdriveActive) {
-      const odCard = this.getCardsForTeam(u.team).find((c) => c.id === 'overdrive' && !c.used);
-      if (odCard) odCard.used = true;
-    }
+    u.stealthed = false;
 
-    let cost = u.overdriveActive ? CTB_ACTION_COSTS.overdrive_attack : cfg.attackCost;
+    let cost = cfg.attackCost;
     if (this.hasMovedThisTurn) {
       cost += CTB_ACTION_COSTS.move;
     }
@@ -1865,46 +2096,216 @@ class CtbTacticsEngine {
     };
   }
 
-  useCard(cardId, team = 'ally') {
+  getValidCardTargets(cardId, team = 'ally') {
     const u = this.getActiveUnit();
-    if (!u || u.team !== team || u.sealed || this.winner) return { ok: false };
+    if (!u || u.team !== team) return [];
+    const teamUnits = this.units.filter((unit) => unit.alive && unit.team === team);
+    if (cardId === 'invincible' || cardId === 'snipe_range' || cardId === 'fortress') {
+      return teamUnits.map((unit) => ({ q: unit.q, r: unit.r, unitId: unit.id }));
+    }
+    if (cardId === 'position_swap') {
+      return teamUnits.filter((unit) => unit.id !== u.id).map((unit) => ({ q: unit.q, r: unit.r, unitId: unit.id }));
+    }
+    return [];
+  }
+
+  canUseCard(cardId, team = 'ally') {
+    const u = this.getActiveUnit();
+    if (!u || u.team !== team || u.sealed || this.turnCardUsed || this.winner || this.spyPendingSwap) return false;
     const card = this.getCardsForTeam(team).find((c) => c.id === cardId && !c.used);
-    if (!card) return { ok: false };
+    if (!card) return false;
+    if (cardId === 'position_swap') {
+      return this.units.some((other) => other.alive && other.team === team && other.id !== u.id);
+    }
+    return true;
+  }
+
+  _applyCardEffect(cardDef, caster, team, targetHex = null) {
+    const cardId = cardDef.id;
+    const findTeamUnitAt = (hex) => {
+      if (!hex) return null;
+      return this.units.find((unit) => unit.alive && unit.team === team && unit.q === hex.q && unit.r === hex.r) || null;
+    };
 
     if (cardId === 'hyper_boost') {
-      u.quickStepActive = false;
-      u.overdriveActive = false;
-      card.used = true;
       for (const ally of this.units) {
         if (!ally.alive || ally.team !== team) continue;
-        if (ally.id !== u.id) {
+        if (ally.id !== caster.id) {
           ally.speedBuffTurns = 2;
           ally.ct = Math.max(5, Math.round(ally.ct * 0.7));
         }
       }
-      const boost = !!u._boostTriggeredThisTurn;
-      u._boostTriggeredThisTurn = false;
-      this.finishUnitTurn(u, CTB_ACTION_COSTS.hyper_boost, boost);
-      return { ok: true, card, caster: u };
+      return { affectedUnits: this.units.filter((a) => a.alive && a.team === team && a.id !== caster.id) };
     }
 
     if (cardId === 'quick_step') {
-      u.overdriveActive = false;
-      u.quickStepActive = true;
-      return { ok: true, card, caster: u };
+      caster.quickStepActive = true;
+      return { targetUnit: caster };
     }
 
     if (cardId === 'overdrive') {
-      const hasAttack = this.getValidAttackTargets(u).length > 0;
-      const cfg = CTB_UNIT_CONFIGS[u.kind];
-      const hasAtkSkill = cfg.skill && cfg.skill.category === 'attack' && this.canUseSkill(u);
-      if (!hasAttack && !hasAtkSkill) return { ok: false };
-      u.quickStepActive = false;
-      u.overdriveActive = true;
-      return { ok: true, card, caster: u };
+      caster.overdriveActive = true;
+      return { targetUnit: caster };
     }
 
-    return { ok: false };
+    if (cardId === 'stealth') {
+      this.teamStealthTurns[team] = 5;
+      for (const unit of this.units) {
+        if (unit.alive && unit.team === team) {
+          unit.stealthed = true;
+        }
+      }
+      return { stealthTurns: 5 };
+    }
+
+    if (cardId === 'invincible') {
+      const target = findTeamUnitAt(targetHex) || caster;
+      target.invincibleHits = 2;
+      return { targetUnit: target };
+    }
+
+    if (cardId === 'snipe_range') {
+      const target = findTeamUnitAt(targetHex) || caster;
+      target.snipeRangeTurns = 3;
+      return { targetUnit: target };
+    }
+
+    if (cardId === 'position_swap') {
+      const target = findTeamUnitAt(targetHex);
+      if (!target || target.id === caster.id) return null;
+      const oldQ = caster.q;
+      const oldR = caster.r;
+      caster.q = target.q;
+      caster.r = target.r;
+      caster.key = `${caster.q},${caster.r}`;
+      target.q = oldQ;
+      target.r = oldR;
+      target.key = `${target.q},${target.r}`;
+      return { targetUnit: target };
+    }
+
+    if (cardId === 'turn_shuffle') {
+      const alive = this.units.filter((unit) => unit.alive);
+      if (alive.length >= 2) {
+        const cts = alive.map((unit) => unit.ct);
+        for (let i = cts.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [cts[i], cts[j]] = [cts[j], cts[i]];
+        }
+        // Avoid identical order when CTs have distinct values
+        if (alive.every((unit, idx) => unit.ct === cts[idx]) && new Set(cts).size > 1) {
+          cts.push(cts.shift());
+        }
+        alive.forEach((unit, idx) => {
+          unit.ct = cts[idx];
+        });
+      }
+      return { shuffledCount: alive.length };
+    }
+
+    if (cardId === 'spy_satellite') {
+      this.spyRevealed[team] = true;
+      this.spyState[team].active = true;
+      if (this.spyState.ally.active && this.spyState.enemy.active) {
+        this.spyState.cancelled = true;
+        this.spyState.pendingTrigger = null;
+      }
+      return { revealed: true, cancelled: this.spyState.cancelled };
+    }
+
+    if (cardId === 'fortress') {
+      const target = findTeamUnitAt(targetHex) || caster;
+      const existing = this.fortressBuffs.find((fb) => fb.unitId === target.id);
+      if (existing) {
+        existing.remainingGlobalTurns = 10;
+        existing.q = target.q;
+        existing.r = target.r;
+        return { targetUnit: target, bonusHp: 0 };
+      }
+      const bonus = Math.max(1, Math.round(target.maxHp * 0.25));
+      target.maxHp += bonus;
+      target.hp += bonus;
+      this.fortressBuffs.push({
+        id: `fortress_${target.id}`,
+        team,
+        unitId: target.id,
+        q: target.q,
+        r: target.r,
+        remainingGlobalTurns: 10,
+        appliedHpBonus: bonus
+      });
+      return { targetUnit: target, bonusHp: bonus };
+    }
+
+    return null;
+  }
+
+  _triggerSpyCopyOnUnit(u, cardId) {
+    const cardDef = CTB_CARDS_DB.find((c) => c.id === cardId);
+    if (!cardDef) return null;
+
+    this.turnCardUsed = true;
+    this.turnCardWeight += cardDef.weight;
+
+    if (cardId === 'position_swap') {
+      const candidates = this.getValidCardTargets('position_swap', u.team);
+      if (candidates.length === 0) {
+        return { triggered: true, card: cardDef, unit: u, awaitingSwapTarget: false, noSwapTarget: true };
+      }
+      this.spyPendingSwap = { team: u.team, unitId: u.id, card: cardDef };
+      return { triggered: true, card: cardDef, unit: u, awaitingSwapTarget: true };
+    }
+
+    const autoTarget = (cardId === 'invincible' || cardId === 'snipe_range' || cardId === 'fortress')
+      ? { q: u.q, r: u.r }
+      : null;
+    const effectResult = this._applyCardEffect(cardDef, u, u.team, autoTarget);
+    return { triggered: true, card: cardDef, unit: u, awaitingSwapTarget: false, ...(effectResult || {}) };
+  }
+
+  resolveSpyPendingSwap(targetHex) {
+    if (!this.spyPendingSwap) return { ok: false };
+    const u = this.getActiveUnit();
+    const { team, card } = this.spyPendingSwap;
+    if (!u || u.team !== team) return { ok: false };
+    const res = this._applyCardEffect(card, u, team, targetHex);
+    if (!res) return { ok: false };
+    this.spyPendingSwap = null;
+    return { ok: true, card, caster: u, ...res };
+  }
+
+  useCard(cardId, team = 'ally', targetHex = null) {
+    if (!this.canUseCard(cardId, team)) return { ok: false };
+    const u = this.getActiveUnit();
+    const card = this.getCardsForTeam(team).find((c) => c.id === cardId && !c.used);
+
+    const validTargets = this.getValidCardTargets(cardId, team);
+    if (validTargets.length > 0) {
+      if (!targetHex || !validTargets.some((t) => t.q === targetHex.q && t.r === targetHex.r)) {
+        return { ok: false };
+      }
+    }
+
+    const effectResult = this._applyCardEffect(card, u, team, targetHex);
+    if (!effectResult) return { ok: false };
+
+    card.used = true;
+    this.turnCardUsed = true;
+    this.turnCardWeight += card.weight;
+
+    // Trigger opponent's Spy Satellite copy queue if active and not cancelled
+    const oppTeam = team === 'ally' ? 'enemy' : 'ally';
+    if (
+      cardId !== 'spy_satellite' &&
+      !this.spyState.cancelled &&
+      this.spyState[oppTeam].active &&
+      !this.spyState[oppTeam].consumedCopy
+    ) {
+      this.spyState[oppTeam].consumedCopy = true;
+      this.spyState.pendingTrigger = { targetTeam: oppTeam, cardId };
+    }
+
+    return { ok: true, card, caster: u, ...effectResult };
   }
 
   /**
@@ -1922,6 +2323,65 @@ class CtbTacticsEngine {
     const allyCore = this.cores.ally;
     const enemyCore = this.cores.enemy;
     const allies = this.units.filter((a) => a.alive && a.team === 'ally');
+    const enemies = this.units.filter((e) => e.alive && e.team === 'enemy');
+
+    // -1. Resolve Spy Satellite forced position_swap if pending
+    if (this.spyPendingSwap && this.spyPendingSwap.team === 'enemy') {
+      const others = enemies.filter((e) => e.id !== u.id);
+      if (others.length > 0) {
+        others.sort((a, b) => ctbHexDist(a, enemyCore) - ctbHexDist(b, enemyCore));
+        return { action: 'spy_swap', targetHex: { q: others[0].q, r: others[0].r } };
+      }
+    }
+
+    // -0.5. CPU Card Check (1 card per turn, ignores if sealed or already used)
+    if (!u.sealed && !this.turnCardUsed) {
+      const availCards = this.getCardsForTeam('enemy').filter((c) => !c.used && this.canUseCard(c.id, 'enemy'));
+      for (const card of availCards) {
+        if (card.id === 'spy_satellite') {
+          return { action: 'use_card', cardId: card.id, targetHex: null };
+        }
+        if (card.id === 'invincible') {
+          const cand = [...enemies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).find((e) => e.invincibleHits === 0);
+          if (cand) return { action: 'use_card', cardId: card.id, targetHex: { q: cand.q, r: cand.r } };
+        }
+        if (card.id === 'fortress') {
+          const cand = [...enemies].find((e) => !this.fortressBuffs.some((fb) => fb.unitId === e.id));
+          if (cand) return { action: 'use_card', cardId: card.id, targetHex: { q: cand.q, r: cand.r } };
+        }
+        if (card.id === 'stealth' && this.teamStealthTurns.enemy === 0) {
+          return { action: 'use_card', cardId: card.id, targetHex: null };
+        }
+        if (card.id === 'hyper_boost' && enemies.length >= 2) {
+          return { action: 'use_card', cardId: card.id, targetHex: null };
+        }
+        if (card.id === 'snipe_range') {
+          const cand = enemies.find((e) => e.snipeRangeTurns === 0 && (e.kind === 'railgun' || e.kind === 'spread')) || (u.snipeRangeTurns === 0 ? u : null);
+          if (cand) return { action: 'use_card', cardId: card.id, targetHex: { q: cand.q, r: cand.r } };
+        }
+        if (card.id === 'overdrive') {
+          const hasAtk = this.getValidAttackTargets(u).length > 0;
+          const hasAtkSkill = cfg.skill && cfg.skill.category === 'attack' && this.canUseSkill(u);
+          if (hasAtk || hasAtkSkill) return { action: 'use_card', cardId: card.id, targetHex: null };
+        }
+        if (card.id === 'quick_step' && !this.hasMovedThisTurn && this.getValidAttackTargets(u).length === 0) {
+          return { action: 'use_card', cardId: card.id, targetHex: null };
+        }
+        if (card.id === 'turn_shuffle') {
+          const tl = this.getCtbTimeline(4);
+          if (tl.length >= 3 && tl[1].team === 'ally' && tl[2].team === 'ally') {
+            return { action: 'use_card', cardId: card.id, targetHex: null };
+          }
+        }
+        if (card.id === 'position_swap' && u.hp <= u.maxHp * 0.4) {
+          const healthier = enemies.filter((e) => e.id !== u.id && e.hp > u.hp);
+          if (healthier.length > 0) {
+            healthier.sort((a, b) => ctbHexDist(a, enemyCore) - ctbHexDist(b, enemyCore));
+            return { action: 'use_card', cardId: card.id, targetHex: { q: healthier[0].q, r: healthier[0].r } };
+          }
+        }
+      }
+    }
 
     // 0. CPU Skill Check (Support skills before moving/acting, Attack skills when condition met)
     if (this.canUseSkill(u) && cfg.skill) {
@@ -2096,6 +2556,7 @@ class HexBastionGame {
     this.ctbTimelineList = document.getElementById('ctb-timeline-list');
     this.ctbCommandPanel = document.getElementById('ctb-command-panel');
     this.ctbActiveBadge = document.getElementById('ctb-active-badge');
+    this.ctbGlobalEffectsEl = document.getElementById('ctb-global-effects');
     this.ctbBtnMove = document.getElementById('ctb-btn-move');
     this.ctbBtnAttack = document.getElementById('ctb-btn-attack');
     this.ctbAtkLabel = document.getElementById('ctb-atk-label');
@@ -2109,12 +2570,16 @@ class HexBastionGame {
     this.ctbBtnCancelCard = document.getElementById('ctb-btn-cancel-card');
     this.ctbCardsRow = document.getElementById('ctb-cards-row');
     this.ctbEngine = new CtbTacticsEngine('STANDARD_3V3');
+    this.selectedCtbDeck = [...DEFAULT_CTB_DECK];
     this.ctbMode = 'idle';
     this.ctbAttackZoneKeys = [];
     this.ctbSkillZoneKeys = [];
+    this.ctbCardTargetKeys = [];
+    this.ctbPendingCardId = null;
     this.ctbAnimating = false;
     this.ctbPreviewCost = undefined;
     this.ctbPreviewHyperBoost = false;
+    this.ctbPreviewWeight = 0;
     this.showUnitLabels = !window.location.search.includes('labels=0');
     this.perfToggleBtn = document.getElementById('perf-toggle-btn');
     this.startPerfBtn = document.getElementById('start-perf-btn');
@@ -2615,6 +3080,12 @@ class HexBastionGame {
           if (ctbU) {
             tags.push(isAct ? '行動中' : `CT+${Math.round(ctbU.ct)}`);
             tags.push(ctbU.skillUsed ? 'スキル済' : 'スキル可');
+            if (ctbU.invincibleHits > 0) tags.push(`🦍無敵${ctbU.invincibleHits}`);
+            if (ctbU.snipeRangeTurns > 0) tags.push(`🦅射程+2(${ctbU.snipeRangeTurns})`);
+            if (ctbU.stealthed) tags.push(`🦎隠密(${this.ctbEngine.teamStealthTurns[ctbU.team] || 0})`);
+            if (ctbU.speedBuffTurns > 0) tags.push(`🐆加速(${ctbU.speedBuffTurns})`);
+            const fb = (this.ctbEngine.fortressBuffs || []).find(f => f.unitId === ctbU.id);
+            if (fb) tags.push(`🐢要塞(${fb.remainingGlobalTurns})`);
             if (ctbU.stanceActive) tags.push('🛡️反射');
             if (ctbU.sealed) tags.push('🔇封印');
             if (ctbU.reversedOnce) tags.push('🔄反転済');
@@ -2701,8 +3172,60 @@ class HexBastionGame {
 
 
 
+
+
   // ================= Match Setup Modal & P2P Setup =================
+  renderCtbDeckPicker() {
+    const grid = document.getElementById('ctb-deck-grid');
+    const badge = document.getElementById('ctb-deck-count-badge');
+    if (!grid || typeof CTB_CARDS_DB === 'undefined') return;
+    grid.innerHTML = '';
+    CTB_CARDS_DB.forEach((card) => {
+      const selected = this.selectedCtbDeck.includes(card.id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `ctb-deck-card${selected ? ' selected' : ''}`;
+      btn.dataset.cardId = card.id;
+      btn.innerHTML = `
+        <div class="ctb-deck-card-top">
+          <span>${card.icon} ${card.nameJa}</span>
+          <span class="ctb-deck-card-weight">${card.weightLabel}</span>
+        </div>
+        <div class="ctb-deck-card-desc">${card.descJa}</div>
+      `;
+      btn.addEventListener('click', () => {
+        sounds.init();
+        const idx = this.selectedCtbDeck.indexOf(card.id);
+        if (idx >= 0) {
+          this.selectedCtbDeck.splice(idx, 1);
+        } else if (this.selectedCtbDeck.length < 3) {
+          this.selectedCtbDeck.push(card.id);
+        } else {
+          // Replace oldest selection or inform user max 3
+          this.selectedCtbDeck.shift();
+          this.selectedCtbDeck.push(card.id);
+        }
+        sounds.playStep();
+        this.renderCtbDeckPicker();
+      });
+      grid.appendChild(btn);
+    });
+    const count = this.selectedCtbDeck.length;
+    if (badge) {
+      badge.textContent = `${count} / 3`;
+      badge.classList.toggle('invalid', count !== 3);
+    }
+    const valid = count === 3;
+    if (this.cpuStartBtn) this.cpuStartBtn.disabled = !valid;
+    const pvpCreate = document.getElementById('pvp-create-btn');
+    if (pvpCreate) pvpCreate.disabled = !valid;
+    const pvpJoin = document.getElementById('pvp-join-btn');
+    if (pvpJoin) pvpJoin.disabled = !valid;
+    if (this.randomMatchBtn) this.randomMatchBtn.disabled = !valid;
+  }
+
   initSetupModal() {
+    this.renderCtbDeckPicker();
     this.modeOptCpu.addEventListener('click', () => {
       sounds.init();
       this.modeOptCpu.classList.add('selected');
@@ -3333,6 +3856,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -3647,6 +4172,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= 3D HEX PILLARS GENERATION (TRUE ELEVATION) =================
   build3DGrid() {
     if (!this.scene || !window.THREE) return;
@@ -3881,13 +4408,18 @@ class HexBastionGame {
     ctx.textAlign = 'left';
     ctx.fillText(`HP ${curHp}/${maxHp}`, 200, 52);
 
-    // Subtitle: Status badges (Sealed / Stance / Reversed / Skill Used) or Role & Range
-    ctx.font = 'bold 13px "Meiryo", sans-serif';
+    // Subtitle: Status badges (Card buffs / Sealed / Stance / Reversed) or Role & Range
+    ctx.font = 'bold 12px "Meiryo", sans-serif';
     const statusParts = [];
+    if (unit.invincibleHits > 0) statusParts.push(`🦍無敵${unit.invincibleHits}`);
+    if (unit.snipeRangeTurns > 0) statusParts.push(`🦅+2(${unit.snipeRangeTurns})`);
+    if (unit.stealthed) statusParts.push('🦎隠密');
+    if (unit.fortressTurns > 0) statusParts.push(`🐢${unit.fortressTurns}`);
+    if (unit.speedBuffTurns > 0) statusParts.push(`⚡${unit.speedBuffTurns}`);
     if (unit.sealed) statusParts.push('🔇封印');
     if (unit.stanceActive) statusParts.push('🛡️反射');
     if (unit.reversedOnce) statusParts.push('🔄反転済');
-    if (unit.skillUsed) statusParts.push('✨済');
+    if (statusParts.length === 0 && unit.skillUsed) statusParts.push('✨済');
 
     if (statusParts.length > 0) {
       ctx.fillStyle = unit.sealed ? '#f87171' : (unit.stanceActive ? '#c084fc' : '#fbbf24');
@@ -4876,6 +5408,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= Movement & Rotation =================
   rotateUnit(unit, delta) {
     if (!unit) return;
@@ -5611,6 +6145,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -5683,6 +6219,8 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
+
 
 
 
@@ -6065,6 +6603,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= Rendering Loop =================
   render(currentTime) {
     const dt = (currentTime - this.lastTime) / 1000 || 0;
@@ -6253,6 +6793,26 @@ class HexBastionGame {
         this.ctx.textAlign = 'center';
         this.ctx.textBaseline = 'middle';
         this.ctx.fillText('🎯', pos.x, pos.y);
+        this.ctx.restore();
+      });
+    }
+
+    if (this.isCtbMode() && this.ctbCardTargetKeys && this.ctbCardTargetKeys.length > 0) {
+      this.ctbCardTargetKeys.forEach(key => {
+        const cell = this.grid.get(key);
+        if (!cell) return;
+        const pos = this.getHexScreenPos(cell.q, cell.r);
+
+        this.ctx.save();
+        this.ctx.beginPath();
+        this.ctx.arc(pos.x, pos.y, 16, 0, Math.PI * 2);
+        this.ctx.strokeStyle = '#38bdf8';
+        this.ctx.lineWidth = 2.5;
+        this.ctx.stroke();
+        this.ctx.font = '14px sans-serif';
+        this.ctx.textAlign = 'center';
+        this.ctx.textBaseline = 'middle';
+        this.ctx.fillText('🃏', pos.x, pos.y - 14);
         this.ctx.restore();
       });
     }
@@ -6464,10 +7024,17 @@ class HexBastionGame {
     }
   }
 
-  showFloatingText(text, pos, color) {
+  showFloatingText(text, pos, color, options = {}) {
+    const large = !!options.large;
+    const life = large ? 1.4 : 1.05;
     this.floatingTexts.push({
-      text, x: pos.x, y: pos.y - 10,
-      color, life: 0.8, maxLife: 0.8
+      text,
+      x: pos.x,
+      y: pos.y - (large ? 22 : 12),
+      color,
+      life,
+      maxLife: life,
+      large
     });
   }
 
@@ -6479,16 +7046,20 @@ class HexBastionGame {
         this.floatingTexts.splice(i, 1);
         continue;
       }
-      ft.y -= 25 * dt;
-      const alpha = ft.life / ft.maxLife;
+      ft.y -= (ft.large ? 28 : 24) * dt;
+      const alpha = Math.min(1, (ft.life / ft.maxLife) * 1.25);
 
       this.ctx.save();
-      this.ctx.font = 'bold 12px Orbitron';
+      this.ctx.font = ft.large ? '900 21px "Meiryo", "Orbitron", sans-serif' : 'bold 14px "Meiryo", "Orbitron", sans-serif';
       this.ctx.textAlign = 'center';
-      this.ctx.fillStyle = ft.color;
+      this.ctx.textBaseline = 'middle';
       this.ctx.globalAlpha = alpha;
+      this.ctx.lineWidth = ft.large ? 5 : 3.5;
+      this.ctx.strokeStyle = 'rgba(2, 6, 23, 0.92)';
+      this.ctx.strokeText(ft.text, ft.x, ft.y);
+      this.ctx.fillStyle = ft.color;
       this.ctx.shadowColor = ft.color;
-      this.ctx.shadowBlur = 8;
+      this.ctx.shadowBlur = ft.large ? 10 : 6;
       this.ctx.fillText(ft.text, ft.x, ft.y);
       this.ctx.restore();
     }
@@ -6505,6 +7076,8 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
+
 
 
 
@@ -6957,6 +7530,14 @@ class HexBastionGame {
     }
     if (this.ctbBtnCancelCard) {
       this.ctbBtnCancelCard.addEventListener('click', () => {
+        if (this.ctbMode === 'card_target' && !this.ctbEngine.spyPendingSwap) {
+          this.ctbPendingCardId = null;
+          this.ctbCardTargetKeys = [];
+          sounds.playStep();
+          this.ctbSelectMode('idle');
+          this.ctbUpdateHud();
+          return;
+        }
         const cancelled = this.ctbEngine.cancelArmedCard(this.getMyCtbTeam());
         if (cancelled) {
           sounds.playStep();
@@ -7133,7 +7714,7 @@ class HexBastionGame {
     if (this.ctbTimelinePanel) this.ctbTimelinePanel.classList.toggle('hidden', !isCtb);
     if (this.ctbCommandPanel) this.ctbCommandPanel.classList.toggle('hidden', !isCtb);
     if (tacticalPanel) tacticalPanel.classList.toggle('hidden', isCtb);
-    if (enemyHandPanel) enemyHandPanel.classList.toggle('hidden', isCtb);
+    if (enemyHandPanel) enemyHandPanel.classList.remove('hidden');
     if (unitDeckPanel) unitDeckPanel.classList.toggle('hidden', isCtb);
     if (energyPanel) energyPanel.classList.toggle('hidden', isCtb);
 
@@ -7141,11 +7722,16 @@ class HexBastionGame {
       this.ctbMode = 'idle';
       this.ctbAttackZoneKeys = [];
       this.ctbSkillZoneKeys = [];
+      this.ctbCardTargetKeys = [];
+      this.ctbPendingCardId = null;
       this._pendingFlipKeys = new Set();
       this.ctbAnimating = false;
       this.ctbPreviewCost = undefined;
       this.ctbPreviewHyperBoost = false;
-      this.ctbEngine.reset(this.grid, (q, r) => this.hexToWorld3D(q, r), this.getCtbStageId());
+      this.ctbPreviewWeight = 0;
+      const myCtbTeam = this.getMyCtbTeam();
+      const decks = myCtbTeam === 'ally' ? { ally: this.selectedCtbDeck } : { enemy: this.selectedCtbDeck };
+      this.ctbEngine.reset(this.grid, (q, r) => this.hexToWorld3D(q, r), this.getCtbStageId(), decks);
       this.ctbSyncUnitsFromEngine();
       this.ctbRenderCards();
       this.ctbUpdateHud();
@@ -7215,6 +7801,11 @@ class HexBastionGame {
         stanceActive: !!u.stanceActive,
         sealed: !!u.sealed,
         reversedOnce: !!u.reversedOnce,
+        snipeRangeTurns: u.snipeRangeTurns || 0,
+        invincibleHits: u.invincibleHits || 0,
+        stealthed: !!u.stealthed,
+        speedBuffTurns: u.speedBuffTurns || 0,
+        fortressTurns: ((this.ctbEngine.fortressBuffs || []).find(f => f.unitId === u.id)?.remainingGlobalTurns) || 0,
         flipAnim: (this._pendingFlipKeys && this._pendingFlipKeys.has(key)) ? { progress: 0.0, duration: 0.65 } : null,
         isMoving: false,
         renderPos: { x: pos.x, y: pos.y },
@@ -7257,9 +7848,10 @@ class HexBastionGame {
     this.updateUnitInspector();
   }
 
-  ctbSetPreview(ctCost, hyperBoost = false) {
+  ctbSetPreview(ctCost, hyperBoost = false, previewWeight = 0) {
     this.ctbPreviewCost = ctCost;
     this.ctbPreviewHyperBoost = hyperBoost;
+    this.ctbPreviewWeight = previewWeight;
     this.ctbRenderTimeline();
   }
 
@@ -7271,18 +7863,54 @@ class HexBastionGame {
     const myCtbTeam = this.getMyCtbTeam();
     const selectedUnitObj = this.selectedBoardUnitKey ? this.units.get(this.selectedBoardUnitKey) : null;
     const inspectedCtbId = selectedUnitObj ? selectedUnitObj.ctbId : null;
-    const timeline = this.ctbEngine.getCtbTimeline(slotCount, this.ctbPreviewCost, this.ctbPreviewHyperBoost);
+    const timeline = this.ctbEngine.getCtbTimeline(slotCount, this.ctbPreviewCost, this.ctbPreviewHyperBoost, this.ctbPreviewWeight);
     this.ctbTimelineList.innerHTML = '';
     timeline.forEach((entry, idx) => {
       const sideClass = (entry.team === myCtbTeam) ? 'ally' : 'enemy';
-      const isInspectedSlot = !entry.isCurrent && inspectedCtbId && entry.unitId === inspectedCtbId;
+      const isInspectedSlot = inspectedCtbId && entry.unitId === inspectedCtbId;
       const div = document.createElement('div');
-      div.className = `ctb-slot ${sideClass}${entry.isCurrent ? ' current' : ''}${isInspectedSlot ? ' inspected' : ''}${entry.isPreview ? ' preview' : ''}`;
+      div.className = `ctb-slot ${sideClass}${entry.isCurrent ? ' current' : ''}${isInspectedSlot ? ' inspected selected-inspect' : ''}${entry.isPreview ? ' preview' : ''}`;
       div.innerHTML = `
         <span>${idx === 0 ? '▶ ' : ''}${entry.emoji} ${entry.nameJa}</span>
         <span class="ctb-slot-ct">${entry.isCurrent ? '行動中' : `+${entry.ct}`}</span>
       `;
+      div.addEventListener('click', () => {
+        const targetUnit = this.ctbEngine.getUnit(entry.unitId);
+        if (!targetUnit || !targetUnit.alive) return;
+        sounds.init();
+        sounds.playStep();
+        this.selectedBoardUnitKey = `${targetUnit.q},${targetUnit.r}`;
+        this.updateUnitInspector();
+        this.update3DPillarsHighlight();
+        this.ctbRenderTimeline();
+      });
       this.ctbTimelineList.appendChild(div);
+    });
+  }
+
+  ctbRenderEnemyDeck() {
+    const container = document.getElementById('enemy-cards-container');
+    const label = document.getElementById('enemy-hand-label');
+    if (!container || !this.ctbEngine) return;
+    const myCtbTeam = this.getMyCtbTeam();
+    const enemyCtbTeam = this.getEnemyCtbTeam();
+    const revealed = !!(this.ctbEngine.spyRevealed && this.ctbEngine.spyRevealed[myCtbTeam]);
+    const enemyCards = this.ctbEngine.getCardsForTeam(enemyCtbTeam) || [];
+    if (label) {
+      label.textContent = revealed ? 'ENEMY DECK (偵察済)' : 'ENEMY DECK (非公開)';
+    }
+    container.innerHTML = '';
+    enemyCards.forEach((c) => {
+      const div = document.createElement('div');
+      div.className = `enemy-card-pill${c.used ? ' used' : ''}`;
+      if (revealed) {
+        div.innerHTML = `${c.icon} ${c.nameJa}${c.used ? ' (済)' : ''}`;
+        div.title = `${c.nameJa} (${c.weightLabel}): ${c.descJa}`;
+      } else {
+        div.innerHTML = '🃏 ???';
+        div.title = 'スパイ衛星発動まで非公開';
+      }
+      container.appendChild(div);
     });
   }
 
@@ -7297,29 +7925,33 @@ class HexBastionGame {
     cards.forEach(card => {
       const btn = document.createElement('button');
       btn.className = 'ctb-card-btn';
+      const isPending = this.ctbMode === 'card_target' && this.ctbPendingCardId === card.id;
       const armed = activeU && (
         (card.id === 'quick_step' && activeU.quickStepActive) ||
-        (card.id === 'overdrive' && activeU.overdriveActive)
+        (card.id === 'overdrive' && activeU.overdriveActive) ||
+        isPending
       );
       if (armed) btn.classList.add('armed');
-      const isSealed = !!(activeU && activeU.sealed);
-      btn.disabled = card.used || !isAllyTurn || isSealed || (card.id === 'overdrive' && activeU && !this.ctbEngine.getValidAttackTargets(activeU).length && !(CTB_UNIT_CONFIGS[activeU.kind].skill?.category === 'attack' && this.ctbEngine.canUseSkill(activeU)));
+      const canUse = isAllyTurn && this.ctbEngine.canUseCard(card.id, myCtbTeam);
+      btn.disabled = card.used || (!canUse && !isPending);
 
+      const durStr = card.durationLabel ? `<span class="ctb-card-dur">${card.durationLabel}</span>` : '';
       btn.innerHTML = `
         <span>${card.icon} <b>${card.nameJa}</b></span>
-        <span class="ctb-weight-tag ${card.weightClass}">${card.used ? '済' : card.weightLabel}</span>
+        <span>${durStr} <span class="ctb-weight-tag ${card.weightClass}">${card.used ? '済' : card.weightLabel}</span></span>
       `;
       btn.addEventListener('mouseenter', (e) => {
-        this.showTooltip(e, card.nameJa, `重み: ${card.weightLabel} (CT:${card.ctCost})`, card.descJa);
-        this.ctbSetPreview(card.ctCost, card.id === 'hyper_boost');
+        this.showTooltip(e, `${card.icon} ${card.nameJa}`, `重さ: ${card.weightLabel} (+${card.weight}CT)${card.durationLabel ? ` / 効果: ${card.durationLabel}` : ''}`, card.descJa);
+        this.ctbSetPreview(undefined, card.id === 'hyper_boost', card.weight || 0);
       });
       btn.addEventListener('mouseleave', () => {
         this.hideTooltip();
-        this.ctbSetPreview(undefined, false);
+        this.ctbSetPreview(undefined, false, 0);
       });
       btn.addEventListener('click', () => this.ctbHandleCardClick(card.id));
       this.ctbCardsRow.appendChild(btn);
     });
+    this.ctbRenderEnemyDeck();
   }
 
   ctbUpdateHud() {
@@ -7330,6 +7962,33 @@ class HexBastionGame {
     const myCtbTeam = this.getMyCtbTeam();
     const isAllyTurn = !!(activeU && activeU.team === myCtbTeam && !this.ctbAnimating && !this.isGameOver);
     const hasMoved = this.ctbEngine.hasMovedThisTurn;
+
+    if (this.ctbGlobalEffectsEl && this.ctbEngine) {
+      const fxParts = [];
+      const allyStealth = this.ctbEngine.teamStealthTurns?.[myCtbTeam] || 0;
+      if (allyStealth > 0) fxParts.push(`🦎自軍隠密:残${allyStealth}手番`);
+      const enemyStealth = this.ctbEngine.teamStealthTurns?.[this.getEnemyCtbTeam()] || 0;
+      if (enemyStealth > 0) fxParts.push(`🦎敵隠密:残${enemyStealth}手番`);
+      if (this.ctbEngine.spyState?.[myCtbTeam]?.active && !this.ctbEngine.spyState.cancelled) {
+        fxParts.push(this.ctbEngine.spyState[myCtbTeam].consumedCopy ? '🦉偵察中' : '🦉コピー待機中');
+      }
+      if (this.ctbEngine.spyState?.cancelled) fxParts.push('🦉相殺済');
+      if (fxParts.length > 0) {
+        this.ctbGlobalEffectsEl.textContent = fxParts.join(' | ');
+        this.ctbGlobalEffectsEl.classList.remove('hidden');
+      } else {
+        this.ctbGlobalEffectsEl.classList.add('hidden');
+      }
+    }
+
+    // If Spy Satellite forced a position_swap on player's turn, auto-enter card_target mode
+    if (isAllyTurn && this.ctbEngine.spyPendingSwap && this.ctbEngine.spyPendingSwap.team === myCtbTeam) {
+      if (this.ctbMode !== 'card_target') {
+        this.ctbMode = 'card_target';
+        this.ctbPendingCardId = 'position_swap';
+        this.ctbCardTargetKeys = this.ctbEngine.getValidCardTargets('position_swap', myCtbTeam).map(h => `${h.q},${h.r}`);
+      }
+    }
 
     if (this.ctbActiveBadge) {
       if (!activeU) this.ctbActiveBadge.textContent = '決着';
@@ -7378,14 +8037,18 @@ class HexBastionGame {
       this.ctbBtnFinishMove.classList.toggle('hidden', !(isAllyTurn && hasMoved));
     }
     if (this.ctbBtnCancelCard) {
-      const hasArmed = !!(activeU && (activeU.quickStepActive || activeU.overdriveActive));
-      this.ctbBtnCancelCard.classList.toggle('hidden', !(isAllyTurn && hasArmed));
+      const canCancelTarget = (this.ctbMode === 'card_target' && !this.ctbEngine.spyPendingSwap);
+      this.ctbBtnCancelCard.classList.toggle('hidden', !(isAllyTurn && canCancelTarget));
     }
 
     if (this.actionTextEl) {
       if (!isAllyTurn) {
         this.actionTextEl.textContent = '敵ユニットの行動中...';
         this.actionTextEl.style.color = '#fb7185';
+      } else if (this.ctbMode === 'card_target') {
+        const prefix = this.ctbEngine.spyPendingSwap ? '🦉 スパイ衛星コピー発動！' : '🃏 カード対象選択：';
+        this.actionTextEl.textContent = `${prefix} 🃏マークの自軍駒をクリックしてください`;
+        this.actionTextEl.style.color = '#38bdf8';
       } else if (this.ctbMode === 'move') {
         this.actionTextEl.textContent = '緑マス👣をクリックして移動（移動後に攻撃または終了を選択できます）';
         this.actionTextEl.style.color = '#34d399';
@@ -7436,6 +8099,10 @@ class HexBastionGame {
     this.validMoveHexes = [];
     this.ctbAttackZoneKeys = [];
     this.ctbSkillZoneKeys = [];
+    if (mode !== 'card_target') {
+      this.ctbCardTargetKeys = [];
+      this.ctbPendingCardId = null;
+    }
 
     if (mode === 'move' && !this.ctbEngine.hasMovedThisTurn) {
       const reach = this.ctbEngine.getReachableForActive();
@@ -7479,6 +8146,36 @@ class HexBastionGame {
     const parts = hexKey.split(',').map(Number);
     const q = parts[0];
     const r = parts[1];
+
+    if (this.ctbMode === 'card_target' && this.ctbCardTargetKeys.includes(hexKey)) {
+      if (this.ctbEngine.spyPendingSwap) {
+        const swapRes = this.ctbEngine.resolveSpyPendingSwap({ q, r });
+        if (swapRes.ok) {
+          if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'spy_swap', q, r });
+          this.ctbMode = 'idle';
+          this.ctbCardTargetKeys = [];
+          this.ctbPendingCardId = null;
+          this._ctbShowCardFX(swapRes.card, swapRes);
+          this.ctbSyncUnitsFromEngine();
+          this.ctbUpdateHud();
+        }
+        return;
+      }
+      if (this.ctbPendingCardId) {
+        const cardId = this.ctbPendingCardId;
+        const res = this.ctbEngine.useCard(cardId, myCtbTeam, { q, r });
+        if (res.ok) {
+          if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'card', cardId, q, r });
+          this.ctbMode = 'idle';
+          this.ctbCardTargetKeys = [];
+          this.ctbPendingCardId = null;
+          this._ctbShowCardFX(res.card, res);
+          this.ctbSyncUnitsFromEngine();
+          this.ctbUpdateHud();
+        }
+      }
+      return;
+    }
 
     if (this.ctbMode === 'move' && this.validMoveHexes.includes(hexKey)) {
       const res = this.ctbEngine.executeMove({ q, r }, false);
@@ -7603,27 +8300,76 @@ class HexBastionGame {
     if (!this.ctbCheckWinner()) this.ctbRunEnemyTurnIfNeeded();
   }
 
+  _ctbShowCardFX(card, res, isRemote = false) {
+    sounds.playBuff();
+    const caster = res?.caster || res?.unit;
+    const pos = caster ? this.getHexScreenPos(caster.q, caster.r) : { x: this.centerX, y: this.centerY };
+    const prefix = isRemote ? '相手が ' : '';
+    const map = {
+      hyper_boost: [`${prefix}🐆 HYPER BOOST! (+70)`, '#38bdf8'],
+      quick_step: [`${prefix}🐇 移動+2! (+35)`, '#fbbf24'],
+      overdrive: [`${prefix}🔥 火力+40%! (+50)`, '#f97316'],
+      stealth: [`${prefix}🦎 ステルス5手番! (+50)`, '#a855f7'],
+      invincible: [`${prefix}🦍 無敵バリア2回! (+45)`, '#f59e0b'],
+      snipe_range: [`${prefix}🦅 射程+2 (3回)! (+30)`, '#00e5ff'],
+      position_swap: [`${prefix}🔄 位置入替! (+50)`, '#38bdf8'],
+      turn_shuffle: [`${prefix}🔀 ターンシャッフル! (+35)`, '#ec4899'],
+      spy_satellite: [`${prefix}🦉 スパイ衛星起動! (+20)`, '#fbbf24'],
+      fortress: [`${prefix}🐢 フォートレス HP+25%! (+35)`, '#22c55e']
+    };
+    const [msg, col] = map[card.id] || [`${card.icon} ${card.nameJa}!`, '#38bdf8'];
+    const tPos = res?.targetUnit ? this.getHexScreenPos(res.targetUnit.q, res.targetUnit.r) : pos;
+    this.showFloatingText(msg, tPos, col, { large: true });
+    if (card.id === 'hyper_boost' || card.id === 'turn_shuffle' || card.id === 'spy_satellite') {
+      this.triggerBanner(`${card.icon} ${card.nameJa}!`);
+    }
+  }
+
+  _ctbCheckSpyBanner() {
+    const trig = this.ctbEngine?.lastSpyForcedTrigger;
+    if (trig && trig.triggered && trig.card) {
+      this.triggerBanner(`🦉 スパイコピー発動: ${trig.card.nameJa}!`);
+      if (trig.unit) {
+        this.showFloatingText(`🦉 コピー: ${trig.card.nameJa}`, this.getHexScreenPos(trig.unit.q, trig.unit.r), '#fbbf24', { large: true });
+      }
+      this.ctbEngine.lastSpyForcedTrigger = null;
+    }
+  }
+
   ctbHandleCardClick(cardId) {
     const myCtbTeam = this.getMyCtbTeam();
+    if (!this.ctbEngine.canUseCard(cardId, myCtbTeam)) return;
+    const targets = this.ctbEngine.getValidCardTargets(cardId, myCtbTeam);
+    if (targets.length > 0) {
+      // Enter target selection mode (or toggle off if same card clicked again)
+      if (this.ctbMode === 'card_target' && this.ctbPendingCardId === cardId && !this.ctbEngine.spyPendingSwap) {
+        this.ctbMode = 'idle';
+        this.ctbPendingCardId = null;
+        this.ctbCardTargetKeys = [];
+      } else {
+        this.ctbMode = 'card_target';
+        this.ctbPendingCardId = cardId;
+        this.validMoveHexes = [];
+        this.ctbAttackZoneKeys = [];
+        this.ctbSkillZoneKeys = [];
+        this.ctbCardTargetKeys = targets.map(h => `${h.q},${h.r}`);
+      }
+      sounds.playStep();
+      this.ctbUpdateHud();
+      return;
+    }
+
     const res = this.ctbEngine.useCard(cardId, myCtbTeam);
     if (!res.ok) return;
     if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'card', cardId });
-    sounds.playBuff();
-    if (cardId === 'hyper_boost') {
-      this.triggerBanner('🐆 HYPER BOOST!');
-      this.ctbMode = 'idle';
-      this.validMoveHexes = [];
-      this.ctbAttackZoneKeys = [];
-      this.ctbSkillZoneKeys = [];
-      this.ctbSyncUnitsFromEngine();
-      this.ctbUpdateHud();
-      if (!this.ctbCheckWinner()) this.ctbRunEnemyTurnIfNeeded();
-    } else if (cardId === 'quick_step') {
-      this.showFloatingText('🐇 移動+2!', this.getHexScreenPos(res.caster.q, res.caster.r), '#fbbf24');
+    this._ctbShowCardFX(res.card, res);
+    this.ctbSyncUnitsFromEngine();
+    if (cardId === 'quick_step' && !this.ctbEngine.hasMovedThisTurn) {
       this.ctbSelectMode('move');
-    } else if (cardId === 'overdrive') {
-      this.showFloatingText('🔥 火力+40%!', this.getHexScreenPos(res.caster.q, res.caster.r), '#f97316');
+    } else if (cardId === 'overdrive' && this.ctbEngine.getValidAttackTargets(res.caster).length > 0) {
       this.ctbSelectMode('attack');
+    } else {
+      this.ctbUpdateHud();
     }
   }
 
@@ -7654,17 +8400,21 @@ class HexBastionGame {
       this.ctbEngine.executeWait();
       sounds.playStep();
     } else if (data.action === 'card') {
-      const res = this.ctbEngine.useCard(data.cardId, remoteTeam);
+      const targetHex = (data.q !== undefined && data.r !== undefined) ? { q: data.q, r: data.r } : null;
+      const res = this.ctbEngine.useCard(data.cardId, remoteTeam, targetHex);
       if (res.ok) {
-        sounds.playBuff();
-        if (data.cardId === 'hyper_boost') this.triggerBanner('相手が HYPER BOOST!');
+        this._ctbShowCardFX(res.card, res, true);
       }
+    } else if (data.action === 'spy_swap') {
+      const swapRes = this.ctbEngine.resolveSpyPendingSwap({ q: data.q, r: data.r });
+      if (swapRes.ok) this._ctbShowCardFX(swapRes.card, swapRes, true);
     } else if (data.action === 'skill') {
       const targetHex = (data.q !== undefined && data.r !== undefined) ? { q: data.q, r: data.r } : null;
       const skRes = this.ctbEngine.executeSkill(targetHex);
       if (skRes.ok) this.ctbPlaySkillFX(activeU, skRes);
     }
 
+    this._ctbCheckSpyBanner();
     this.ctbSyncUnitsFromEngine();
     this.ctbUpdateHud();
     this.ctbCheckWinner();
@@ -7702,7 +8452,7 @@ class HexBastionGame {
       this.createLaser3D(wFrom, wTo, caster.team === myCtbTeam ? this.myTeam : this.enemyTeam);
     }
     if (skRes.healAmount > 0) {
-      this.showFloatingText(`+${skRes.healAmount} HP`, pos, '#34d399');
+      this.showFloatingText(`+${skRes.healAmount} HP`, pos, '#34d399', { large: true });
     }
     this._ctbApplyHitFX(caster, skRes.hits || []);
   }
@@ -7711,18 +8461,22 @@ class HexBastionGame {
     let anyReversed = false;
     hits.forEach(h => {
       const pos = this.getHexScreenPos(h.q, h.r);
-      this.createHitSparks(pos, h.targetType === 'core' ? '#fbbf24' : '#ef4444');
-      const guardTxt = h.guarded ? ' (守護軽減!)' : (h.highGroundBonus ? ' (高台!)' : '');
-      this.showFloatingText(`-${h.damage}${guardTxt}`, pos, '#ef4444');
+      this.createHitSparks(pos, h.invincibleBlocked ? '#f59e0b' : (h.targetType === 'core' ? '#fbbf24' : '#ef4444'));
+      if (h.invincibleBlocked) {
+        this.showFloatingText('0 (🦍無敵!)', pos, '#f59e0b', { large: true });
+      } else {
+        const guardTxt = h.guarded ? ' (守護!)' : (h.highGroundBonus ? ' (高台!)' : '');
+        this.showFloatingText(`-${h.damage}${guardTxt}`, pos, '#ff4d4f', { large: true });
+      }
       if (h.reversed) {
         anyReversed = true;
         if (!this._pendingFlipKeys) this._pendingFlipKeys = new Set();
         this._pendingFlipKeys.add(`${h.q},${h.r}`);
-        this.showFloatingText('🔄 挟み込み反転!!', { x: pos.x, y: pos.y - 22 }, '#facc15');
+        this.showFloatingText('🔄 反転!!', { x: pos.x, y: pos.y - 26 }, '#facc15', { large: true });
       }
       if (h.reflectedRotateDir !== null && h.reflectedRotateDir !== undefined) {
         const aPos = this.getHexScreenPos(attacker.q, attacker.r);
-        this.showFloatingText('🪞 反射回転60°!', { x: aPos.x, y: aPos.y - 22 }, '#38bdf8');
+        this.showFloatingText('🪞 反射回転60°!', { x: aPos.x, y: aPos.y - 26 }, '#38bdf8', { large: true });
       }
     });
     if (anyReversed) {
@@ -7745,6 +8499,22 @@ class HexBastionGame {
         return;
       }
       let decision = this.ctbEngine.decideEnemyAction();
+      if (decision.action === 'spy_swap' && decision.targetHex) {
+        const swapRes = this.ctbEngine.resolveSpyPendingSwap(decision.targetHex);
+        if (swapRes.ok) {
+          this._ctbShowCardFX(swapRes.card, swapRes, true);
+          this.ctbSyncUnitsFromEngine();
+        }
+        decision = this.ctbEngine.decideEnemyAction();
+      }
+      if (decision.action === 'use_card' && decision.cardId) {
+        const cRes = this.ctbEngine.useCard(decision.cardId, 'enemy', decision.targetHex || null);
+        if (cRes.ok) {
+          this._ctbShowCardFX(cRes.card, cRes, true);
+          this.ctbSyncUnitsFromEngine();
+        }
+        decision = this.ctbEngine.decideEnemyAction();
+      }
       if (decision.action === 'support_skill') {
         const skRes = this.ctbEngine.executeSkill(null);
         if (skRes.ok) {
@@ -7780,6 +8550,7 @@ class HexBastionGame {
       }
 
       this.ctbAnimating = false;
+      this._ctbCheckSpyBanner();
       this.ctbSyncUnitsFromEngine();
       this.ctbUpdateHud();
       if (!this.ctbCheckWinner()) {
@@ -7800,6 +8571,8 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
+
 
 
 

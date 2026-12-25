@@ -36,9 +36,9 @@
         </div>
       </div>
 
-      <!-- Enemy Hand Cards Preview (Hidden in PvP unless Spied, Open in CPU mode) -->
+      <!-- Enemy Hand Cards Preview (Hidden until Spy Satellite is activated) -->
       <div id="enemy-hand-panel">
-        <span class="enemy-hand-label">ENEMY CARDS</span>
+        <span class="enemy-hand-label" id="enemy-hand-label">ENEMY DECK (非公開)</span>
         <div id="enemy-cards-container" class="enemy-cards-row">
           <!-- Dynamic enemy cards -->
         </div>
@@ -140,6 +140,7 @@
         <div id="ctb-command-panel" class="ctb-command-panel hidden">
           <div class="ctb-cmd-top">
             <span id="ctb-active-badge" class="ctb-active-badge">🏹 アロー の番</span>
+            <span id="ctb-global-effects" class="ctb-global-effects hidden"></span>
             <div class="ctb-action-btns">
               <button id="ctb-btn-move" class="ctb-action-btn" data-mode="move">👣 移動 <small>軽</small></button>
               <button id="ctb-btn-attack" class="ctb-action-btn" data-mode="attack">⚔️ <span id="ctb-atk-label">攻撃</span> <small id="ctb-atk-weight">中</small></button>
@@ -219,6 +220,17 @@
           <div class="choice-icon">🌐</div>
           <div class="choice-title">ONLINE PVP</div>
           <div class="choice-desc">Webオンライン対戦 (P2P)</div>
+        </div>
+      </div>
+
+      <!-- Shared 3-Card Deck Picker (10 cards -> pick 3, no duplicates, all modes) -->
+      <div id="ctb-deck-picker" class="ctb-deck-picker">
+        <div class="ctb-deck-picker-header">
+          <span class="setup-label" style="margin:0;">▼ 持ち込み戦術カード選択（10種から3枚・重複不可）</span>
+          <span id="ctb-deck-count-badge" class="ctb-deck-count-badge">3 / 3</span>
+        </div>
+        <div id="ctb-deck-grid" class="ctb-deck-grid">
+          <!-- Populated dynamically from CTB_CARDS_DB -->
         </div>
       </div>
 
