@@ -3007,6 +3007,9 @@ class HexBastionGame {
     this.unit3DMeshes = new Map();             // key -> THREE.Group
     this.crystalCores = { blue: null, red: null };
     this.coreRipples = [];
+    this.coreShakeTimer = { blue: 0, red: 0 };
+    this.fxAnims = [];
+    this.cameraShake = { timer: 0, intensity: 0 };
     this.laserBeams3D = [];
     this.selectedUnitRing3D = null;
     this.playerCoreSupportEl = document.getElementById('player-core-support');
@@ -3408,6 +3411,7 @@ class HexBastionGame {
       this.inspectStatRecast.style.color = '#94a3b8';
     }
   }
+
 
 
 
@@ -4121,6 +4125,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -4414,6 +4419,7 @@ class HexBastionGame {
     }
     return true;
   }
+
 
 
 
@@ -5585,10 +5591,15 @@ class HexBastionGame {
       ? (this.ctbEngine.coreSupport[enemyCtbTeam].count / CTB_CORE_SUPPORT_CONFIG.chargeInterval)
       : 0;
 
-    const animateCore = (coreGroup, chargeRatio, sign) => {
+    const animateCore = (coreGroup, chargeRatio, sign, shakeT) => {
       if (!coreGroup || !coreGroup.userData) return;
       const { crystal, orbitRing, crownRing, crystalMat, ringMat, pillarMat } = coreGroup.userData;
       const stepCharge = Math.floor(chargeRatio * 5) / 5; // 5 clear stepped levels as charge fills
+      if (shakeT > 0) {
+        coreGroup.rotation.z = Math.sin(time * 55) * 0.08 * Math.min(1, shakeT * 2.5);
+      } else {
+        coreGroup.rotation.z = 0;
+      }
       if (crystal) {
         crystal.rotation.y += dt * (1.1 + stepCharge * 1.6) * sign;
         crystal.position.y = 0.88 + Math.sin(time * 2.4) * 0.1;
@@ -5606,8 +5617,10 @@ class HexBastionGame {
       if (pillarMat) pillarMat.emissiveIntensity = 0.3 + stepCharge * 0.7;
     };
 
-    animateCore(this.crystalCores.blue, allyCharge, 1);
-    animateCore(this.crystalCores.red, enemyCharge, -1);
+    if (this.coreShakeTimer.blue > 0) this.coreShakeTimer.blue = Math.max(0, this.coreShakeTimer.blue - dt);
+    if (this.coreShakeTimer.red > 0) this.coreShakeTimer.red = Math.max(0, this.coreShakeTimer.red - dt);
+    animateCore(this.crystalCores.blue, allyCharge, 1, this.coreShakeTimer.blue);
+    animateCore(this.crystalCores.red, enemyCharge, -1, this.coreShakeTimer.red);
 
     if (this.coreRipples && this.coreRipples.length > 0) {
       for (let i = this.coreRipples.length - 1; i >= 0; i--) {
@@ -5726,10 +5739,10 @@ class HexBastionGame {
     });
   }
 
-  createLaser3D(fromWorld, toWorld, owner) {
+  createLaser3D(fromWorld, toWorld, owner, customColor = null) {
     if (!this.scene || !window.THREE) return;
     const isPlayer = (owner === this.myTeam);
-    const color = isPlayer ? 0x00e5ff : 0xff3366;
+    const color = customColor !== null ? customColor : (isPlayer ? 0x00e5ff : 0xff3366);
 
     const dx = toWorld.x - fromWorld.x;
     const dz = toWorld.z - fromWorld.z;
@@ -5768,6 +5781,7 @@ class HexBastionGame {
       }
     }
   }
+
 
 
 
@@ -6534,6 +6548,7 @@ class HexBastionGame {
 
 
 
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -6606,6 +6621,7 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
 
 
 
@@ -6998,6 +7014,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Rendering Loop =================
   render(currentTime) {
     const dt = (currentTime - this.lastTime) / 1000 || 0;
@@ -7115,6 +7132,7 @@ class HexBastionGame {
 
     // 2D Valid Move Hex Indicators (Glowing Green Ring + 👣 Footprint)
     this.drawValidMoveIndicators();
+    this.drawFxAnims(dt);
 
     // 2D Unit Cooldown Gauges (Prominent white circular line arc around unit)
     this.drawUnitCooldownGauges();
@@ -7590,6 +7608,7 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
 
 
 
@@ -8905,6 +8924,99 @@ class HexBastionGame {
     if (!this.ctbCheckWinner()) this.ctbRunEnemyTurnIfNeeded();
   }
 
+  spawnFxAnim(fx) {
+    this.fxAnims.push({ age: 0, duration: 0.35, ...fx });
+  }
+
+  drawFxAnims(dt) {
+    if (!this.fxAnims || this.fxAnims.length === 0) return;
+    const ctx = this.ctx;
+    for (let i = this.fxAnims.length - 1; i >= 0; i--) {
+      const f = this.fxAnims[i];
+      f.age += dt;
+      const p = f.age / f.duration;
+      if (p >= 1) {
+        this.fxAnims.splice(i, 1);
+        continue;
+      }
+      const alpha = Math.max(0, 1 - p);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (f.type === 'ring_wave') {
+        const r = (f.rStart || 10) + ((f.rEnd || 85) - (f.rStart || 10)) * p;
+        ctx.strokeStyle = f.color || '#38bdf8';
+        ctx.lineWidth = (f.lineWidth || 4) * (1 - p * 0.5);
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (f.type === 'meteor_strike') {
+        if (p < 0.45) {
+          const mp = p / 0.45;
+          const curY = (f.y - 160) + 160 * mp;
+          ctx.strokeStyle = '#fb923c';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(f.x + 25 * (1 - mp), curY - 40);
+          ctx.lineTo(f.x, curY);
+          ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(f.x, curY, 9, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const ep = (p - 0.45) / 0.55;
+          ctx.strokeStyle = '#ef4444';
+          ctx.fillStyle = 'rgba(251, 146, 60, 0.35)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, 14 + 58 * ep, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (f.type === 'bolt_burst') {
+        for (let b = 0; b < (f.count || 3); b++) {
+          const off = (b - 1) * 0.08;
+          const bp = Math.max(0, Math.min(1, (p - off) / 0.65));
+          const bx = f.x1 + (f.x2 - f.x1) * bp;
+          const by = f.y1 + (f.y2 - f.y1) * bp;
+          ctx.strokeStyle = f.color || '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(bx - (f.x2 - f.x1) * 0.14, by - (f.y2 - f.y1) * 0.14);
+          ctx.lineTo(bx, by);
+          ctx.stroke();
+        }
+      } else if (f.type === 'heavy_slam') {
+        ctx.strokeStyle = f.color || '#fbbf24';
+        ctx.lineWidth = 5 * (1 - p);
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 10 + 36 * p, -Math.PI * 0.7, Math.PI * 0.7);
+        ctx.stroke();
+      } else if (f.type === 'drain_stream') {
+        const bx = f.x1 + (f.x2 - f.x1) * p;
+        const by = f.y1 + (f.y2 - f.y1) * p - Math.sin(p * Math.PI) * 24;
+        ctx.fillStyle = '#34d399';
+        ctx.shadowColor = '#34d399';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(bx, by, 7 * (1 - p * 0.4), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (f.type === 'seal_glyph') {
+        const r = 34 * (1 - p * 0.5);
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.font = 'bold 18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🔇', f.x, f.y);
+      }
+      ctx.restore();
+    }
+  }
+
   _ctbShowCardFX(card, res, isRemote = false) {
     sounds.playBuff();
     const caster = res?.caster || res?.unit;
@@ -8925,8 +9037,24 @@ class HexBastionGame {
     const [msg, col] = map[card.id] || [`${card.icon} ${card.nameJa}!`, '#38bdf8'];
     const tPos = res?.targetUnit ? this.getHexScreenPos(res.targetUnit.q, res.targetUnit.r) : pos;
     this.showFloatingText(msg, tPos, col, { large: true });
-    if (card.id === 'hyper_boost' || card.id === 'turn_shuffle' || card.id === 'spy_satellite') {
-      this.triggerBanner(`${card.icon} ${card.nameJa}!`);
+    this.triggerBanner(`${card.icon} ${card.nameJa}!`);
+
+    // Card-specific visual FX (client-side only, 0 extra draw calls)
+    if (card.id === 'invincible') {
+      this.spawnFxAnim({ type: 'ring_wave', x: tPos.x, y: tPos.y, rStart: 10, rEnd: 48, color: '#f59e0b', duration: 0.42 });
+    } else if (card.id === 'stealth') {
+      this.spawnFxAnim({ type: 'ring_wave', x: pos.x, y: pos.y, rStart: 16, rEnd: 90, color: '#a855f7', duration: 0.45 });
+    } else if (card.id === 'position_swap' && res?.targetUnit) {
+      this.spawnFxAnim({ type: 'ring_wave', x: pos.x, y: pos.y, rStart: 32, rEnd: 6, color: '#38bdf8', duration: 0.35 });
+      this.spawnFxAnim({ type: 'ring_wave', x: tPos.x, y: tPos.y, rStart: 6, rEnd: 36, color: '#38bdf8', duration: 0.35 });
+    } else if (card.id === 'turn_shuffle' && this.ctbTimelineList) {
+      this.ctbTimelineList.classList.remove('ctb-timeline-shake');
+      void this.ctbTimelineList.offsetWidth;
+      this.ctbTimelineList.classList.add('ctb-timeline-shake');
+    } else if (card.id === 'spy_satellite') {
+      this.spawnFxAnim({ type: 'ring_wave', x: pos.x, y: pos.y, rStart: 8, rEnd: 110, color: '#fbbf24', duration: 0.5 });
+    } else if (card.id === 'fortress') {
+      this.spawnFxAnim({ type: 'ring_wave', x: tPos.x, y: tPos.y, rStart: 8, rEnd: 44, color: '#22c55e', duration: 0.4 });
     }
   }
 
@@ -9057,7 +9185,32 @@ class HexBastionGame {
     const wFrom = this.hexToWorld3D(attacker.q, attacker.r);
     const wTo = this.hexToWorld3D(atkRes.beamEndQ, atkRes.beamEndR);
     const myCtbTeam = this.getMyCtbTeam();
-    this.createLaser3D(wFrom, wTo, attacker.team === myCtbTeam ? this.myTeam : this.enemyTeam);
+    const kindColorMap = {
+      arrow: 0x38bdf8,
+      spread: 0x10b981,
+      railgun: 0x60a5fa,
+      ironclad: 0xfbbf24,
+      reflector: 0xe2e8f0,
+      disruptor: 0xc084fc
+    };
+    const isAlly = attacker.team === myCtbTeam;
+    const beamCol = isAlly ? (kindColorMap[attacker.kind] || 0x00e5ff) : 0xff3366;
+    this.createLaser3D(wFrom, wTo, isAlly ? this.myTeam : this.enemyTeam, beamCol);
+
+    const pFrom = this.getHexScreenPos(attacker.q, attacker.r);
+    const pTo = this.getHexScreenPos(atkRes.beamEndQ, atkRes.beamEndR);
+    const hexCol = '#' + beamCol.toString(16).padStart(6, '0');
+    if (attacker.kind === 'arrow') {
+      this.spawnFxAnim({ type: 'bolt_burst', x1: pFrom.x, y1: pFrom.y, x2: pTo.x, y2: pTo.y, count: 3, color: hexCol, duration: 0.28 });
+    } else if (attacker.kind === 'ironclad') {
+      this.spawnFxAnim({ type: 'heavy_slam', x: pTo.x, y: pTo.y, color: hexCol, duration: 0.3 });
+    } else if (attacker.kind === 'railgun') {
+      this.spawnFxAnim({ type: 'ring_wave', x: pTo.x, y: pTo.y, rStart: 6, rEnd: 46, color: hexCol, duration: 0.32 });
+    } else if (attacker.kind === 'spread') {
+      this.spawnFxAnim({ type: 'ring_wave', x: pFrom.x, y: pFrom.y, rStart: 12, rEnd: 65, color: hexCol, duration: 0.3 });
+    } else {
+      this.spawnFxAnim({ type: 'ring_wave', x: pTo.x, y: pTo.y, rStart: 6, rEnd: 34, color: hexCol, duration: 0.26 });
+    }
     this._ctbApplyHitFX(attacker, atkRes.hits);
   }
 
@@ -9066,18 +9219,29 @@ class HexBastionGame {
     if (skRes.category === 'support') {
       sounds.playBuff();
       if (skRes.skillId === 'arrow_recall') {
-        this.showFloatingText('↩️ 帰還!', pos, '#38bdf8');
+        this.showFloatingText('↩️ 帰還!', pos, '#38bdf8', { large: true });
+        this.spawnFxAnim({ type: 'ring_wave', x: pos.x, y: pos.y, rStart: 36, rEnd: 8, color: '#38bdf8', duration: 0.38 });
       } else if (skRes.skillId === 'reflector_stance') {
-        this.showFloatingText('🪞 反射姿勢!', pos, '#e2e8f0');
+        this.showFloatingText('🪞 反射姿勢!', pos, '#e2e8f0', { large: true });
+        this.spawnFxAnim({ type: 'ring_wave', x: pos.x, y: pos.y, rStart: 10, rEnd: 44, color: '#e2e8f0', duration: 0.4 });
       } else if (skRes.skillId === 'disruptor_seal' && skRes.sealedTarget) {
         const tPos = this.getHexScreenPos(skRes.sealedTarget.q, skRes.sealedTarget.r);
-        this.showFloatingText('🔇 封印!', tPos, '#c084fc');
+        this.showFloatingText('🔇 封印!', tPos, '#c084fc', { large: true });
+        this.spawnFxAnim({ type: 'seal_glyph', x: tPos.x, y: tPos.y, duration: 0.45 });
       }
       return;
     }
 
     sounds.playLaser();
-    if (skRes.targetHex) {
+    if (skRes.skillId === 'spread_nova') {
+      this.spawnFxAnim({ type: 'ring_wave', x: pos.x, y: pos.y, rStart: 14, rEnd: 110, color: '#10b981', lineWidth: 5, duration: 0.42 });
+    } else if (skRes.skillId === 'railgun_meteor' && skRes.targetHex) {
+      const mPos = this.getHexScreenPos(skRes.targetHex.q, skRes.targetHex.r);
+      this.spawnFxAnim({ type: 'meteor_strike', x: mPos.x, y: mPos.y, duration: 0.48 });
+    } else if (skRes.skillId === 'ironclad_drain' && skRes.targetHex) {
+      const dPos = this.getHexScreenPos(skRes.targetHex.q, skRes.targetHex.r);
+      this.spawnFxAnim({ type: 'drain_stream', x1: dPos.x, y1: dPos.y, x2: pos.x, y2: pos.y, duration: 0.4 });
+    } else if (skRes.targetHex) {
       const wFrom = this.hexToWorld3D(caster.q, caster.r);
       const wTo = this.hexToWorld3D(skRes.targetHex.q, skRes.targetHex.r);
       const myCtbTeam = this.getMyCtbTeam();
@@ -9094,6 +9258,12 @@ class HexBastionGame {
     hits.forEach(h => {
       const pos = this.getHexScreenPos(h.q, h.r);
       this.createHitSparks(pos, h.invincibleBlocked ? '#f59e0b' : (h.targetType === 'core' ? '#fbbf24' : '#ef4444'));
+      if (h.targetType === 'core') {
+        const coreSide = h.targetId === this.getMyCtbTeam() ? 'blue' : 'red';
+        this.coreShakeTimer[coreSide] = 0.45;
+        this.createHitSparks(pos, '#fbbf24');
+        this.spawnFxAnim({ type: 'ring_wave', x: pos.x, y: pos.y, rStart: 10, rEnd: 64, color: '#fbbf24', lineWidth: 5, duration: 0.4 });
+      }
       if (h.invincibleBlocked) {
         this.showFloatingText('0 (🦍無敵!)', pos, '#f59e0b', { large: true });
       } else {
@@ -9205,6 +9375,7 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
 
 
 

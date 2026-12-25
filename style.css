@@ -2347,6 +2347,16 @@ body {
   outline: 2px solid #e0f2fe;
   box-shadow: 0 0 10px rgba(224, 242, 254, 0.6);
 }
+@keyframes ctbTimelineShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+.ctb-timeline-shake {
+  animation: ctbTimelineShake 0.4s ease;
+}
 .ctb-global-effects {
   font-size: 0.7rem;
   font-weight: 700;
