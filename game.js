@@ -3008,6 +3008,7 @@ class HexBastionGame {
     this.crystalCores = { blue: null, red: null };
     this.coreRipples = [];
     this.coreShakeTimer = { blue: 0, red: 0 };
+    this.unitHitAnims = new Map();
     this.fxAnims = [];
     this.cameraShake = { timer: 0, intensity: 0 };
     this.laserBeams3D = [];
@@ -3411,6 +3412,7 @@ class HexBastionGame {
       this.inspectStatRecast.style.color = '#94a3b8';
     }
   }
+
 
 
 
@@ -4126,6 +4128,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -4419,6 +4422,7 @@ class HexBastionGame {
     }
     return true;
   }
+
 
 
 
@@ -5276,6 +5280,29 @@ class HexBastionGame {
         group.position.y = targetBaseY;
       }
 
+      // Stage 2: Knockback & Hit Flash animation
+      const hitKey = unit.ctbId || unit.key;
+      const hitAnim = this.unitHitAnims ? this.unitHitAnims.get(hitKey) : null;
+      if (hitAnim) {
+        if (hitAnim.kbTimer > 0) {
+          hitAnim.kbTimer = Math.max(0, hitAnim.kbTimer - dt);
+          const kbFactor = Math.sin((hitAnim.kbTimer / 0.22) * Math.PI);
+          group.position.x += hitAnim.kbX * kbFactor;
+          group.position.z += hitAnim.kbZ * kbFactor;
+        }
+        if (hitAnim.flashTimer > 0) {
+          hitAnim.flashTimer = Math.max(0, hitAnim.flashTimer - dt);
+          group.visible = (Math.floor(hitAnim.flashTimer * 28) % 2 === 0);
+        } else {
+          group.visible = true;
+        }
+        if (hitAnim.kbTimer <= 0 && hitAnim.flashTimer <= 0) {
+          this.unitHitAnims.delete(hitKey);
+        }
+      } else {
+        group.visible = true;
+      }
+
       // Direction Rotation with shortest angular arc (aligned with 3D hex grid)
       const baseAngle = Math.PI / 6 - (unit.direction * Math.PI / 3);
       const targetAngle = this.isFlipped ? (baseAngle + Math.PI) : baseAngle;
@@ -5781,6 +5808,7 @@ class HexBastionGame {
       }
     }
   }
+
 
 
 
@@ -6549,6 +6577,7 @@ class HexBastionGame {
 
 
 
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -6621,6 +6650,7 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
 
 
 
@@ -7015,6 +7045,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Rendering Loop =================
   render(currentTime) {
     const dt = (currentTime - this.lastTime) / 1000 || 0;
@@ -7105,7 +7136,21 @@ class HexBastionGame {
       this.update3DCores(dt);
       this.update3DPillarsHighlight();
       this.update3DLaserBeams(dt);
+      let camSavedX = 0, camSavedY = 0;
+      const shaking = this.cameraShake && this.cameraShake.timer > 0;
+      if (shaking) {
+        this.cameraShake.timer = Math.max(0, this.cameraShake.timer - dt);
+        const amp = this.cameraShake.intensity * (this.cameraShake.timer / 0.25);
+        camSavedX = this.camera.position.x;
+        camSavedY = this.camera.position.y;
+        this.camera.position.x += (Math.random() - 0.5) * amp;
+        this.camera.position.y += (Math.random() - 0.5) * amp;
+      }
       this.renderer3D.render(this.scene, this.camera);
+      if (shaking) {
+        this.camera.position.x = camSavedX;
+        this.camera.position.y = camSavedY;
+      }
       if (this._perfOverlayEl && dt > 0 && dt < 0.25) {
         const fps = 1 / dt;
         this._perfSamples.push(fps);
@@ -7467,8 +7512,8 @@ class HexBastionGame {
     }
   }
 
-  createHitSparks(pos, color) {
-    for (let i = 0; i < 8; i++) {
+  createHitSparks(pos, color, count = 8) {
+    for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = Math.random() * 80 + 30;
       this.particles.push({
@@ -7477,6 +7522,21 @@ class HexBastionGame {
         color, life: 0.35, maxLife: 0.35, size: 3
       });
     }
+  }
+
+  createKillBurst(pos, color) {
+    for (let i = 0; i < 22; i++) {
+      const angle = (Math.PI * 2 / 22) * i + Math.random() * 0.2;
+      const speed = Math.random() * 130 + 55;
+      this.particles.push({
+        x: pos.x, y: pos.y,
+        vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        color: i % 3 === 0 ? '#fef08a' : color,
+        life: 0.55, maxLife: 0.55, size: 4.5
+      });
+    }
+    this.spawnFxAnim({ type: 'ring_wave', x: pos.x, y: pos.y, rStart: 8, rEnd: 62, color: '#fef08a', lineWidth: 5, duration: 0.42 });
+    this.spawnFxAnim({ type: 'ring_wave', x: pos.x, y: pos.y, rStart: 12, rEnd: 48, color, lineWidth: 4, duration: 0.35 });
   }
 
   createDeployParticles(pos, color) {
@@ -7608,6 +7668,7 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
 
 
 
@@ -9271,10 +9332,33 @@ class HexBastionGame {
         const hpTrail = (h.beforeHp !== undefined && h.afterHp !== undefined) ? ` [${h.beforeHp}→${h.afterHp}]` : '';
         this.showFloatingText(`-${h.damage}${guardTxt}${hpTrail}`, pos, '#ff4d4f', { large: true });
       }
+      if (h.targetType === 'unit' && h.damage > 0) {
+        const wAtt = this.hexToWorld3D(attacker.q, attacker.r);
+        const wVic = this.hexToWorld3D(h.q, h.r);
+        const dx = wVic.x - wAtt.x;
+        const dz = wVic.z - wAtt.z;
+        const len = Math.hypot(dx, dz) || 1;
+        this.unitHitAnims.set(h.targetId, {
+          flashTimer: h.killed ? 0.35 : 0.24,
+          kbTimer: 0.22,
+          kbX: (dx / len) * 0.45,
+          kbZ: (dz / len) * 0.45
+        });
+        this.cameraShake = {
+          timer: h.killed ? 0.24 : 0.14,
+          intensity: h.killed ? 0.26 : 0.1
+        };
+      }
+      if (h.killed && h.targetType === 'unit') {
+        this.createKillBurst(pos, '#ef4444');
+      }
       if (h.reversed) {
         anyReversed = true;
         if (!this._pendingFlipKeys) this._pendingFlipKeys = new Set();
         this._pendingFlipKeys.add(`${h.q},${h.r}`);
+        this.createReversalParticles(pos, '#facc15');
+        this.spawnFxAnim({ type: 'ring_wave', x: pos.x, y: pos.y, rStart: 8, rEnd: 58, color: '#facc15', lineWidth: 5, duration: 0.45 });
+        this.spawnFxAnim({ type: 'ring_wave', x: pos.x, y: pos.y, rStart: 14, rEnd: 46, color: '#38bdf8', lineWidth: 4, duration: 0.38 });
         this.showFloatingText('🔄 反転!!', { x: pos.x, y: pos.y - 26 }, '#facc15', { large: true });
       }
       if (h.reflectedRotateDir !== null && h.reflectedRotateDir !== undefined) {
@@ -9375,6 +9459,7 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
 
 
 
