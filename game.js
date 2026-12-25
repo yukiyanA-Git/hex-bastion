@@ -594,9 +594,10 @@ const UNIT_VISUAL_CONFIG = {
     }
   },
   selectionHighlight: {
-    activeGold: 0xfacc15,     // Gold ONLY for currently active CTB turn unit
-    activeEdge: 0xfef08a,     // Bright gold edge for active turn hex/unit
+    activeGold: 0xffb703,     // Rich saturated gold ONLY for currently active CTB turn unit
+    activeEdge: 0xfde047,     // Bright gold edge for active turn hex/unit
     activeFloor: 0xd97706,    // Gold floor fill for active turn unit
+    activeRingBorder: 0x451a03, // Dark amber border so gold ring never washes out to white/gray
     inspectedEdge: 0xf0f9ff   // White/pale-cyan outline ONLY for clicked non-active unit
   },
   label: {
@@ -2337,6 +2338,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= Match Setup Modal & P2P Setup =================
   initSetupModal() {
     this.modeOptCpu.addEventListener('click', () => {
@@ -2965,6 +2968,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -3258,6 +3263,8 @@ class HexBastionGame {
     }
     return true;
   }
+
+
 
 
 
@@ -4261,37 +4268,60 @@ class HexBastionGame {
       const sBaseY = cell ? (cell.topY || 0.3) : 0.3;
 
       if (!this.selectedUnitRing3D) {
-        const ringG = new THREE.RingGeometry(0.74, 0.90, 6);
+        const ringGroup = new THREE.Group();
+        const borderG = new THREE.RingGeometry(0.83, 1.07, 6);
+        borderG.rotateX(-Math.PI / 2);
+        const borderM = new THREE.MeshBasicMaterial({
+          color: selCfg.activeRingBorder || 0x451a03,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.92
+        });
+        ringGroup.add(new THREE.Mesh(borderG, borderM));
+
+        const ringG = new THREE.RingGeometry(0.86, 1.04, 6);
         ringG.rotateX(-Math.PI / 2);
         const ringM = new THREE.MeshBasicMaterial({
           color: selCfg.activeGold,
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: 0.96
+          opacity: 1.0
         });
-        this.selectedUnitRing3D = new THREE.Mesh(ringG, ringM);
+        const goldRing = new THREE.Mesh(ringG, ringM);
+        goldRing.position.y = 0.01;
+        ringGroup.add(goldRing);
+
+        ringGroup.rotation.y = Math.PI / 6;
+        this.selectedUnitRing3D = ringGroup;
         this.scene.add(this.selectedUnitRing3D);
       }
       this.selectedUnitRing3D.visible = true;
-      this.selectedUnitRing3D.position.set(wPos.x, sBaseY + 0.07, wPos.z);
-      this.selectedUnitRing3D.rotation.y += dt * 1.8;
-      const pulse = 1.0 + Math.sin(performance.now() * 0.008) * 0.04;
-      this.selectedUnitRing3D.scale.set(pulse, pulse, pulse);
+      this.selectedUnitRing3D.position.set(wPos.x, sBaseY + 0.14, wPos.z);
+      const pulse = 1.0 + Math.sin(performance.now() * 0.008) * 0.03;
+      this.selectedUnitRing3D.scale.set(pulse, 1, pulse);
 
-      // Overhead small gold downward triangle marker
+      // Overhead prominent gold downward triangle marker with dark contrast outline
       if (!this.activeTurnMarker3D) {
-        const mGeom = new THREE.ConeGeometry(0.24, 0.38, 4);
+        const markerGroup = new THREE.Group();
+        const mGeom = new THREE.ConeGeometry(0.38, 0.56, 4);
         mGeom.rotateX(Math.PI); // Point downward
-        const mMat = new THREE.MeshBasicMaterial({ color: selCfg.activeGold, transparent: true, opacity: 0.98 });
-        this.activeTurnMarker3D = new THREE.Mesh(mGeom, mMat);
+        const mMat = new THREE.MeshBasicMaterial({ color: selCfg.activeGold });
+        const cone = new THREE.Mesh(mGeom, mMat);
+        markerGroup.add(cone);
+
+        const mEdges = new THREE.EdgesGeometry(mGeom, 15);
+        const mEdgeMat = new THREE.LineBasicMaterial({ color: 0x1c1917 });
+        markerGroup.add(new THREE.LineSegments(mEdges, mEdgeMat));
+
+        this.activeTurnMarker3D = markerGroup;
         this.scene.add(this.activeTurnMarker3D);
       }
       const actGroup = this.unit3DMeshes.get(activeKey);
       const hOffset = (actGroup && actGroup.userData?.headHeight) ? actGroup.userData.headHeight : 1.6;
-      const bob = Math.sin(performance.now() * 0.008) * 0.1;
+      const bob = Math.sin(performance.now() * 0.008) * 0.12;
       this.activeTurnMarker3D.visible = true;
-      this.activeTurnMarker3D.position.set(wPos.x, sBaseY + hOffset + 0.48 + bob, wPos.z);
-      this.activeTurnMarker3D.rotation.y += dt * 2.5;
+      this.activeTurnMarker3D.position.set(wPos.x, sBaseY + hOffset + 0.72 + bob, wPos.z);
+      this.activeTurnMarker3D.rotation.y += dt * 2.2;
     } else {
       if (this.selectedUnitRing3D) this.selectedUnitRing3D.visible = false;
       if (this.activeTurnMarker3D) this.activeTurnMarker3D.visible = false;
@@ -4445,6 +4475,8 @@ class HexBastionGame {
       }
     }
   }
+
+
 
 
 
@@ -5193,6 +5225,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -5265,6 +5299,8 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
+
 
 
 
@@ -5639,6 +5675,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= Rendering Loop =================
   render(currentTime) {
     const dt = (currentTime - this.lastTime) / 1000 || 0;
@@ -5838,6 +5876,7 @@ class HexBastionGame {
 
   // Draw white circular line arc around units to clearly visualize recast progress (tracks 3D mesh via WASD)
   drawUnitCooldownGauges() {
+    if (this.isCtbMode()) return; // CTB uses turn-order & gold active markers rather than real-time white CD circles
     this.units.forEach(unit => {
       const isEnemy = (unit.owner === this.enemyTeam);
       const isStealth = (isEnemy && this.enemyStealthTimer > 0) || (!isEnemy && this.stealthTimer > 0);
@@ -6063,6 +6102,8 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
+
 
 
 
@@ -7204,6 +7245,8 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
+
 
 
 

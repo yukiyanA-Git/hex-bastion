@@ -318,9 +318,10 @@ export const UNIT_VISUAL_CONFIG = {
     }
   },
   selectionHighlight: {
-    activeGold: 0xfacc15,     // Gold ONLY for currently active CTB turn unit
-    activeEdge: 0xfef08a,     // Bright gold edge for active turn hex/unit
+    activeGold: 0xffb703,     // Rich saturated gold ONLY for currently active CTB turn unit
+    activeEdge: 0xfde047,     // Bright gold edge for active turn hex/unit
     activeFloor: 0xd97706,    // Gold floor fill for active turn unit
+    activeRingBorder: 0x451a03, // Dark amber border so gold ring never washes out to white/gray
     inspectedEdge: 0xf0f9ff   // White/pale-cyan outline ONLY for clicked non-active unit
   },
   label: {
