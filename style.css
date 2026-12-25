@@ -2394,6 +2394,15 @@ body {
   display: none;
 }
 
+.modal-card.victory-theme {
+  border-color: #38bdf8;
+  box-shadow: 0 0 40px rgba(56, 189, 248, 0.45), inset 0 0 24px rgba(250, 204, 21, 0.14);
+}
+.modal-card.defeat-theme {
+  border-color: #ef4444;
+  box-shadow: 0 0 40px rgba(239, 68, 68, 0.4), inset 0 0 24px rgba(127, 29, 29, 0.25);
+}
+
 #arena-wrapper::after {
   content: '';
   position: absolute;

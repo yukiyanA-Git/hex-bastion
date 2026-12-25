@@ -3008,6 +3008,7 @@ class HexBastionGame {
     this.crystalCores = { blue: null, red: null };
     this.coreRipples = [];
     this.coreShakeTimer = { blue: 0, red: 0 };
+    this.coreCollapse = { blue: 0, red: 0 };
     this.unitHitAnims = new Map();
     this.fxAnims = [];
     this.cameraShake = { timer: 0, intensity: 0 };
@@ -3412,6 +3413,7 @@ class HexBastionGame {
       this.inspectStatRecast.style.color = '#94a3b8';
     }
   }
+
 
 
 
@@ -4131,6 +4133,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -4424,6 +4427,7 @@ class HexBastionGame {
     }
     return true;
   }
+
 
 
 
@@ -5629,10 +5633,19 @@ class HexBastionGame {
       ? (this.ctbEngine.coreSupport[enemyCtbTeam].count / CTB_CORE_SUPPORT_CONFIG.chargeInterval)
       : 0;
 
-    const animateCore = (coreGroup, chargeRatio, sign, shakeT) => {
+    const animateCore = (coreGroup, chargeRatio, sign, shakeT, collapseT) => {
       if (!coreGroup || !coreGroup.userData) return;
       const { crystal, orbitRing, crownRing, crystalMat, ringMat, pillarMat } = coreGroup.userData;
       const stepCharge = Math.floor(chargeRatio * 5) / 5; // 5 clear stepped levels as charge fills
+      if (collapseT > 0) {
+        const s = Math.max(0.05, 1 - collapseT);
+        coreGroup.scale.set(s, s * 0.6, s);
+        coreGroup.rotation.y += dt * 12 * sign;
+        coreGroup.rotation.x = collapseT * 0.7;
+        return;
+      }
+      coreGroup.scale.set(1, 1, 1);
+      coreGroup.rotation.x = 0;
       if (shakeT > 0) {
         coreGroup.rotation.z = Math.sin(time * 55) * 0.08 * Math.min(1, shakeT * 2.5);
       } else {
@@ -5657,8 +5670,10 @@ class HexBastionGame {
 
     if (this.coreShakeTimer.blue > 0) this.coreShakeTimer.blue = Math.max(0, this.coreShakeTimer.blue - dt);
     if (this.coreShakeTimer.red > 0) this.coreShakeTimer.red = Math.max(0, this.coreShakeTimer.red - dt);
-    animateCore(this.crystalCores.blue, allyCharge, 1, this.coreShakeTimer.blue);
-    animateCore(this.crystalCores.red, enemyCharge, -1, this.coreShakeTimer.red);
+    if (this.coreCollapse.blue > 0 && this.coreCollapse.blue < 1) this.coreCollapse.blue = Math.min(1, this.coreCollapse.blue + dt * 1.3);
+    if (this.coreCollapse.red > 0 && this.coreCollapse.red < 1) this.coreCollapse.red = Math.min(1, this.coreCollapse.red + dt * 1.3);
+    animateCore(this.crystalCores.blue, allyCharge, 1, this.coreShakeTimer.blue, this.coreCollapse.blue);
+    animateCore(this.crystalCores.red, enemyCharge, -1, this.coreShakeTimer.red, this.coreCollapse.red);
 
     if (this.coreRipples && this.coreRipples.length > 0) {
       for (let i = this.coreRipples.length - 1; i >= 0; i--) {
@@ -5819,6 +5834,7 @@ class HexBastionGame {
       }
     }
   }
+
 
 
 
@@ -6361,6 +6377,7 @@ class HexBastionGame {
 
   // ================= Rating System =================
   resolveMatchVictory(isPlayerWin) {
+    if (this.isGameOver) return;
     this.isGameOver = true;
     let oldRate = this.myRate;
     let diff = 0;
@@ -6377,14 +6394,33 @@ class HexBastionGame {
     localStorage.setItem('hex_bastion_rate', this.myRate.toString());
     this.playerRateEl.textContent = this.myRate;
 
+    // Stage 4: Defeated Core Collapse & Victory/Defeat Presentation
+    const defeatedSide = isPlayerWin ? 'red' : 'blue';
+    this.coreCollapse[defeatedSide] = 0.01;
+    this.cameraShake = { timer: 0.45, intensity: 0.35 };
+    const defeatedTeam = isPlayerWin ? this.getEnemyCtbTeam() : this.getMyCtbTeam();
+    const defCore = this.isCtbMode() && this.ctbEngine?.cores?.[defeatedTeam];
+    if (defCore) {
+      const cPos = this.getHexScreenPos(defCore.q, defCore.r);
+      this.createKillBurst(cPos, isPlayerWin ? '#00e5ff' : '#ff3366');
+      this.spawnFxAnim({ type: 'ring_wave', x: cPos.x, y: cPos.y, rStart: 12, rEnd: 140, color: isPlayerWin ? '#38bdf8' : '#ef4444', lineWidth: 6, duration: 0.75 });
+      this.spawnCoreRipple(defeatedTeam, isPlayerWin ? '#38bdf8' : '#ff3366');
+    }
+    this.triggerBanner(isPlayerWin ? '🏆 ENEMY CORE SHATTERED!' : '💥 CORE BREACHED...');
+
     const modal = document.getElementById('gameover-modal');
+    const card = modal?.querySelector('.modal-card');
     const title = document.getElementById('gameover-title');
     const descEl = document.getElementById('gameover-desc');
     const rateDisplay = document.getElementById('rate-change-display');
 
-    title.textContent = isPlayerWin ? 'VICTORY!' : 'DEFEAT...';
+    if (card) {
+      card.classList.toggle('victory-theme', isPlayerWin);
+      card.classList.toggle('defeat-theme', !isPlayerWin);
+    }
+    title.textContent = isPlayerWin ? '🏆 VICTORY!' : '💥 DEFEAT...';
     title.className = isPlayerWin ? 'win-title' : 'lose-title';
-    descEl.textContent = isPlayerWin ? '敵の本拠地コアを陥落させました！' : '自軍コアが陥落しました...';
+    descEl.textContent = isPlayerWin ? '敵の本拠地コアを完全撃破！防衛戦を制しました！' : '自軍コアが崩壊しました... 再編してリベンジしましょう。';
 
     const sign = diff > 0 ? `+${diff}` : (diff === 0 ? '±0 / 下限100' : `${diff}`);
     rateDisplay.textContent = `${oldRate} ➔ ${this.myRate} (${sign})`;
@@ -6392,7 +6428,9 @@ class HexBastionGame {
 
     document.getElementById('stat-reversals').textContent = this.stats.reversals;
     document.getElementById('stat-damage').textContent = this.stats.damageDealt;
-    modal.classList.remove('hidden');
+    setTimeout(() => {
+      if (this.isGameOver && modal) modal.classList.remove('hidden');
+    }, 850);
   }
 
   // ================= Buff Cards =================
@@ -6591,6 +6629,7 @@ class HexBastionGame {
 
 
 
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -6663,6 +6702,7 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
 
 
 
@@ -7032,6 +7072,7 @@ class HexBastionGame {
       }
     }, 850);
   }
+
 
 
 
@@ -7683,6 +7724,7 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
 
 
 
@@ -8370,6 +8412,7 @@ class HexBastionGame {
       this.ctbPreviewCost = undefined;
       this.ctbPreviewHyperBoost = false;
       this.ctbPreviewWeight = 0;
+      this.coreCollapse = { blue: 0, red: 0 };
       const myCtbTeam = this.getMyCtbTeam();
       const decks = myCtbTeam === 'ally' ? { ally: this.selectedCtbDeck } : { enemy: this.selectedCtbDeck };
       this.ctbEngine.reset(this.grid, (q, r) => this.hexToWorld3D(q, r), this.getCtbStageId(), decks);
@@ -9475,6 +9518,7 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
 
 
 
