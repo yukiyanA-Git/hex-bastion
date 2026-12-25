@@ -213,6 +213,34 @@ export const CTB_UNIT_CONFIGS = {
 
 export const DEFAULT_CTB_DECK = ['hyper_boost', 'quick_step', 'overdrive'];
 
+export const CTB_CORE_SUPPORT_CONFIG = {
+  chargeInterval: 10,
+  maxTargets: 3,
+  buffs: [
+    {
+      id: 'guard',
+      nameJa: '守り',
+      icon: '🛡️',
+      color: '#38bdf8',
+      descJa: '被ダメージ10%軽減（被弾1回まで）'
+    },
+    {
+      id: 'offense',
+      nameJa: '攻め',
+      icon: '⚔️',
+      color: '#fb923c',
+      descJa: '与ダメージ10%アップ（攻撃1回まで・攻撃スキルも対象）'
+    },
+    {
+      id: 'mobility',
+      nameJa: '移動',
+      icon: '💨',
+      color: '#34d399',
+      descJa: '移動距離+1（移動1回まで）'
+    }
+  ]
+};
+
 export const CTB_CARDS_DB = [
   {
     id: 'hyper_boost',

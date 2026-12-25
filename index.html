@@ -33,6 +33,7 @@
             <span class="core-hp-text"><span id="enemy-hp">20</span> / <span id="enemy-max-hp">20</span></span>
             <span class="unit-count-badge">駒: <span id="enemy-unit-count">3/4</span></span>
           </div>
+          <div id="enemy-core-support" class="core-support-pill enemy hidden">⚡ 0/10 | 次: 🛡️守り</div>
         </div>
       </div>
 
@@ -131,8 +132,9 @@
             <div class="hp-bar-outer"><div id="player-hp-bar" class="hp-bar-inner"></div></div>
             <div class="core-sub-row">
               <span class="core-hp-text"><span id="player-hp">20</span> / <span id="player-max-hp">20</span></span>
-              <span class="unit-count-badge">駒: <span id="player-unit-count">3/4</span></span>
-            </div>
+            <span class="unit-count-badge">駒: <span id="player-unit-count">3/4</span></span>
+          </div>
+          <div id="player-core-support" class="core-support-pill ally hidden">⚡ 0/10 | 次: 🛡️守り</div>
           </div>
         </div>
 
@@ -140,6 +142,7 @@
         <div id="ctb-command-panel" class="ctb-command-panel hidden">
           <div class="ctb-cmd-top">
             <span id="ctb-active-badge" class="ctb-active-badge">🏹 アロー の番</span>
+            <span id="ctb-mobile-core-bar" class="core-support-pill ally ctb-mobile-core-bar hidden">🔷0/10 🛡️ | 🔶0/10 🛡️</span>
             <span id="ctb-global-effects" class="ctb-global-effects hidden"></span>
             <div class="ctb-action-btns">
               <button id="ctb-btn-move" class="ctb-action-btn" data-mode="move">👣 移動 <small>軽</small></button>

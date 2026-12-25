@@ -864,6 +864,34 @@ const CTB_UNIT_CONFIGS = {
 
 const DEFAULT_CTB_DECK = ['hyper_boost', 'quick_step', 'overdrive'];
 
+const CTB_CORE_SUPPORT_CONFIG = {
+  chargeInterval: 10,
+  maxTargets: 3,
+  buffs: [
+    {
+      id: 'guard',
+      nameJa: '守り',
+      icon: '🛡️',
+      color: '#38bdf8',
+      descJa: '被ダメージ10%軽減（被弾1回まで）'
+    },
+    {
+      id: 'offense',
+      nameJa: '攻め',
+      icon: '⚔️',
+      color: '#fb923c',
+      descJa: '与ダメージ10%アップ（攻撃1回まで・攻撃スキルも対象）'
+    },
+    {
+      id: 'mobility',
+      nameJa: '移動',
+      icon: '💨',
+      color: '#34d399',
+      descJa: '移動距離+1（移動1回まで）'
+    }
+  ]
+};
+
 const CTB_CARDS_DB = [
   {
     id: 'hyper_boost',
@@ -1210,6 +1238,20 @@ class CtbTacticsEngine {
     };
     this.spyPendingSwap = null;
     this.lastSpyForcedTrigger = null;
+    this.coreSupport = {
+      ally: { count: 0, nextBuffId: this._pickRandomCoreBuffId() },
+      enemy: { count: 0, nextBuffId: this._pickRandomCoreBuffId() }
+    };
+    this.lastCoreSupportTrigger = null;
+  }
+
+  _pickRandomCoreBuffId() {
+    const buffs = CTB_CORE_SUPPORT_CONFIG.buffs;
+    return buffs[Math.floor(Math.random() * buffs.length)].id;
+  }
+
+  getCoreBuffDef(buffId) {
+    return CTB_CORE_SUPPORT_CONFIG.buffs.find((b) => b.id === buffId) || CTB_CORE_SUPPORT_CONFIG.buffs[0];
   }
 
   _pickRandomDeck(count = 3) {
@@ -1233,7 +1275,7 @@ class CtbTacticsEngine {
     return [...DEFAULT_CTB_DECK];
   }
 
-  reset(grid, hexToWorldFn, stageId = null, decks = null) {
+  reset(grid, hexToWorldFn, stageId = null, decks = null, coreSeeds = null) {
     if (stageId && CTB_STAGES[stageId]) {
       this.stage = CTB_STAGES[stageId];
     }
@@ -1257,6 +1299,11 @@ class CtbTacticsEngine {
     };
     this.spyPendingSwap = null;
     this.lastSpyForcedTrigger = null;
+    this.coreSupport = {
+      ally: { count: 0, nextBuffId: coreSeeds?.ally || this._pickRandomCoreBuffId() },
+      enemy: { count: 0, nextBuffId: coreSeeds?.enemy || this._pickRandomCoreBuffId() }
+    };
+    this.lastCoreSupportTrigger = null;
 
     const s = this.stage;
     this.cores = {
@@ -1295,7 +1342,8 @@ class CtbTacticsEngine {
         skillUsed: false,
         stanceActive: false,
         sealed: false,
-        reversedOnce: false
+        reversedOnce: false,
+        coreBuffs: { guard: false, offense: false, mobility: false }
       };
     };
 
@@ -1358,7 +1406,9 @@ class CtbTacticsEngine {
   }
 
   getEffectiveMove(unit) {
-    return unit.moveRange + (unit.quickStepActive ? 2 : 0);
+    return unit.moveRange
+      + (unit.quickStepActive ? 2 : 0)
+      + (unit.coreBuffs?.mobility ? 1 : 0);
   }
 
   getEffectiveRange(unit) {
@@ -1374,6 +1424,9 @@ class CtbTacticsEngine {
     }
     if (unit.overdriveActive) {
       atk = Math.round(atk * 1.4);
+    }
+    if (unit.coreBuffs?.offense) {
+      atk = Math.round(atk * 1.1);
     }
     return atk;
   }
@@ -1650,8 +1703,47 @@ class CtbTacticsEngine {
 
     this.checkWinCondition();
     if (!this.winner) {
+      this._tickCoreSupport(u.team);
       this.advanceToNextTurn();
     }
+  }
+
+  _tickCoreSupport(team) {
+    const cs = this.coreSupport?.[team];
+    if (!cs || !this.cores?.[team] || this.cores[team].hp <= 0) return;
+    cs.count += 1;
+    if (cs.count < CTB_CORE_SUPPORT_CONFIG.chargeInterval) return;
+
+    const buffId = cs.nextBuffId;
+    const buff = this.getCoreBuffDef(buffId);
+    cs.count = 0;
+    cs.nextBuffId = this._pickRandomCoreBuffId();
+
+    const candidates = this.units
+      .filter((unit) => unit.alive && unit.team === team)
+      .sort((a, b) => (a.ct - b.ct) || (b.speed - a.speed))
+      .slice(0, CTB_CORE_SUPPORT_CONFIG.maxTargets);
+
+    const targetIds = [];
+    const skippedIds = [];
+    for (const target of candidates) {
+      if (!target.coreBuffs) target.coreBuffs = { guard: false, offense: false, mobility: false };
+      if (!target.coreBuffs[buffId]) {
+        target.coreBuffs[buffId] = true;
+        targetIds.push(target.id);
+      } else {
+        skippedIds.push(target.id);
+      }
+    }
+
+    this.lastCoreSupportTrigger = {
+      team,
+      buffId,
+      buff,
+      targetIds,
+      skippedIds,
+      nextBuffId: cs.nextBuffId
+    };
   }
 
   checkWinCondition() {
@@ -1688,6 +1780,9 @@ class CtbTacticsEngine {
     u.r = target.r;
     u.key = targetKey;
     this.hasMovedThisTurn = true;
+    if (u.coreBuffs?.mobility) {
+      u.coreBuffs.mobility = false;
+    }
 
     let boostTriggered = false;
     if (this.isBoostPad(u.q, u.r) && !this.boostPadCooldowns.has(targetKey)) {
@@ -1773,11 +1868,18 @@ class CtbTacticsEngine {
     let reversed = false;
     let reflectedRotateDir = null;
     let invincibleBlocked = false;
+    let coreGuarded = false;
 
     if (victim.invincibleHits > 0 && dmg > 0) {
       victim.invincibleHits -= 1;
       dmg = 0;
       invincibleBlocked = true;
+    }
+
+    if (dmg > 0 && victim.coreBuffs?.guard) {
+      dmg = Math.max(1, Math.round(dmg * 0.9));
+      victim.coreBuffs.guard = false;
+      coreGuarded = true;
     }
 
     if (dmg > 0) {
@@ -1821,6 +1923,7 @@ class CtbTacticsEngine {
       killed,
       reversed,
       invincibleBlocked,
+      coreGuarded,
       newTeam: victim.team,
       newDir: victim.dir,
       reflectedRotateDir
@@ -1892,8 +1995,11 @@ class CtbTacticsEngine {
 
     if (hits.length === 0) return null;
 
-    // Attacking breaks stealth on the attacker
+    // Attacking breaks stealth on the attacker & consumes core offense buff
     u.stealthed = false;
+    if (u.coreBuffs?.offense) {
+      u.coreBuffs.offense = false;
+    }
 
     const lastHex = (cfg.piercing || cfg.aoeCone) ? zone[zone.length - 1] : targetHex;
 
@@ -2040,8 +2146,8 @@ class CtbTacticsEngine {
       return { ok: false };
     }
 
-    // Attack skills (replace normal attack; can be used after move; stack with Overdrive)
-    const mult = u.overdriveActive ? 1.4 : 1.0;
+    // Attack skills (replace normal attack; can be used after move; stack with Overdrive & Core Offense)
+    const mult = (u.overdriveActive ? 1.4 : 1.0) * (u.coreBuffs?.offense ? 1.1 : 1.0);
     const hits = [];
     let healAmount = 0;
 
@@ -2076,6 +2182,9 @@ class CtbTacticsEngine {
 
     u.skillUsed = true;
     u.stealthed = false;
+    if (u.coreBuffs?.offense) {
+      u.coreBuffs.offense = false;
+    }
 
     let cost = cfg.attackCost;
     if (this.hasMovedThisTurn) {
@@ -2766,8 +2875,12 @@ class HexBastionGame {
     this.unitInteractiveList = [];             // array of unit hitboxes & sprites for Raycaster
     this.unit3DMeshes = new Map();             // key -> THREE.Group
     this.crystalCores = { blue: null, red: null };
+    this.coreRipples = [];
     this.laserBeams3D = [];
     this.selectedUnitRing3D = null;
+    this.playerCoreSupportEl = document.getElementById('player-core-support');
+    this.enemyCoreSupportEl = document.getElementById('enemy-core-support');
+    this.ctbMobileCoreBarEl = document.getElementById('ctb-mobile-core-bar');
 
     this.initCanvas();
     this.initThree();
@@ -3086,6 +3199,9 @@ class HexBastionGame {
             if (ctbU.speedBuffTurns > 0) tags.push(`🐆加速(${ctbU.speedBuffTurns})`);
             const fb = (this.ctbEngine.fortressBuffs || []).find(f => f.unitId === ctbU.id);
             if (fb) tags.push(`🐢要塞(${fb.remainingGlobalTurns})`);
+            if (ctbU.coreBuffs?.guard) tags.push('🛡️コア守り');
+            if (ctbU.coreBuffs?.offense) tags.push('⚔️コア攻め');
+            if (ctbU.coreBuffs?.mobility) tags.push('💨コア移動');
             if (ctbU.stanceActive) tags.push('🛡️反射');
             if (ctbU.sealed) tags.push('🔇封印');
             if (ctbU.reversedOnce) tags.push('🔄反転済');
@@ -3151,6 +3267,7 @@ class HexBastionGame {
       this.inspectStatRecast.style.color = '#94a3b8';
     }
   }
+
 
 
 
@@ -3858,6 +3975,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -4174,6 +4292,7 @@ class HexBastionGame {
 
 
 
+
   // ================= 3D HEX PILLARS GENERATION (TRUE ELEVATION) =================
   build3DGrid() {
     if (!this.scene || !window.THREE) return;
@@ -4192,6 +4311,14 @@ class HexBastionGame {
     if (this.crystalCores.red) {
       this.scene.remove(this.crystalCores.red);
       this.crystalCores.red = null;
+    }
+    if (this.coreRipples && this.coreRipples.length > 0) {
+      this.coreRipples.forEach(rp => {
+        this.scene.remove(rp.mesh);
+        if (rp.mesh.geometry) rp.mesh.geometry.dispose();
+        if (rp.mesh.material) rp.mesh.material.dispose();
+      });
+      this.coreRipples = [];
     }
 
     const hexR = this.getHexRadius3D();
@@ -4302,35 +4429,11 @@ class HexBastionGame {
         this.hexPillarInteractiveList.push(mesh);
       }
 
-      // Giant Rotating Crystal on Base
+      // Grand Tiered Core Tower on Base
       if (cell.terrain === TERRAIN.CORE_BOTTOM) {
-        const crystalGeom = new THREE.OctahedronGeometry(0.8, 0);
-        const crystalMat = new THREE.MeshStandardMaterial({
-          color: 0x00e5ff,
-          emissive: 0x00e5ff,
-          emissiveIntensity: 0.95,
-          roughness: 0.1,
-          metalness: 0.9
-        });
-        const crystal = new THREE.Mesh(crystalGeom, crystalMat);
-        crystal.position.set(x, topY + 0.65, z);
-        crystal.castShadow = true;
-        this.scene.add(crystal);
-        this.crystalCores.blue = crystal;
+        this.crystalCores.blue = this._buildCoreTower3D(0x00e5ff, x, topY, z);
       } else if (cell.terrain === TERRAIN.CORE_TOP) {
-        const crystalGeom = new THREE.OctahedronGeometry(0.8, 0);
-        const crystalMat = new THREE.MeshStandardMaterial({
-          color: 0xff3366,
-          emissive: 0xff3366,
-          emissiveIntensity: 0.95,
-          roughness: 0.1,
-          metalness: 0.9
-        });
-        const crystal = new THREE.Mesh(crystalGeom, crystalMat);
-        crystal.position.set(x, topY + 0.65, z);
-        crystal.castShadow = true;
-        this.scene.add(crystal);
-        this.crystalCores.red = crystal;
+        this.crystalCores.red = this._buildCoreTower3D(0xff3366, x, topY, z);
       }
     });
 
@@ -4416,6 +4519,9 @@ class HexBastionGame {
     if (unit.stealthed) statusParts.push('🦎隠密');
     if (unit.fortressTurns > 0) statusParts.push(`🐢${unit.fortressTurns}`);
     if (unit.speedBuffTurns > 0) statusParts.push(`⚡${unit.speedBuffTurns}`);
+    if (unit.coreBuffs?.guard) statusParts.push('🛡️守');
+    if (unit.coreBuffs?.offense) statusParts.push('⚔️攻');
+    if (unit.coreBuffs?.mobility) statusParts.push('💨移');
     if (unit.sealed) statusParts.push('🔇封印');
     if (unit.stanceActive) statusParts.push('🛡️反射');
     if (unit.reversedOnce) statusParts.push('🔄反転済');
@@ -5234,17 +5340,145 @@ class HexBastionGame {
     }
   }
 
+  _buildCoreTower3D(colorHex, x, topY, z) {
+    const group = new THREE.Group();
+    group.position.set(x, topY, z);
+
+    const baseMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      emissive: colorHex,
+      emissiveIntensity: 0.25,
+      metalness: 0.85,
+      roughness: 0.25
+    });
+    const baseHex = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 0.22, 6), baseMat);
+    baseHex.position.y = 0.11;
+    group.add(baseHex);
+
+    const pillarMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      emissive: colorHex,
+      emissiveIntensity: 0.35,
+      metalness: 0.9,
+      roughness: 0.2
+    });
+    for (let i = 0; i < 4; i++) {
+      const ang = (i * Math.PI) / 2 + Math.PI / 4;
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.95, 6), pillarMat);
+      p.position.set(Math.cos(ang) * 0.82, 0.52, Math.sin(ang) * 0.82);
+      p.rotation.z = Math.cos(ang) * 0.16;
+      p.rotation.x = -Math.sin(ang) * 0.16;
+      group.add(p);
+    }
+
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: colorHex,
+      emissive: colorHex,
+      emissiveIntensity: 0.7,
+      roughness: 0.1,
+      metalness: 0.9
+    });
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), crystalMat);
+    crystal.position.y = 0.88;
+    crystal.castShadow = true;
+    group.add(crystal);
+
+    const ringMat = new THREE.MeshStandardMaterial({
+      color: colorHex,
+      emissive: colorHex,
+      emissiveIntensity: 0.65,
+      roughness: 0.15,
+      metalness: 0.9
+    });
+    const orbitRing = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.055, 8, 24), ringMat);
+    orbitRing.position.y = 0.82;
+    orbitRing.rotation.x = Math.PI / 2.6;
+    group.add(orbitRing);
+
+    const crownRing = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.04, 8, 20), ringMat);
+    crownRing.position.y = 1.48;
+    crownRing.rotation.x = Math.PI / 2;
+    group.add(crownRing);
+
+    group.userData = { crystal, orbitRing, crownRing, crystalMat, ringMat, pillarMat, baseTopY: topY };
+    this.scene.add(group);
+    return group;
+  }
+
+  spawnCoreRipple(team, colorHex = '#38bdf8') {
+    if (!this.scene || !this.ctbEngine?.cores?.[team]) return;
+    const core = this.ctbEngine.cores[team];
+    const w = this.hexToWorld3D(core.q, core.r);
+    const col = new THREE.Color(colorHex);
+    for (let i = 0; i < 2; i++) {
+      const geom = new THREE.RingGeometry(0.9, 1.35, 32);
+      geom.rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshBasicMaterial({
+        color: col,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.position.set(w.x, 0.48 + i * 0.05, w.z);
+      this.scene.add(mesh);
+      this.coreRipples.push({ mesh, age: -i * 0.16, duration: 1.1 });
+    }
+  }
+
   update3DCores(dt) {
     const time = performance.now() / 1000;
-    if (this.crystalCores.blue) {
-      this.crystalCores.blue.rotation.y += dt * 1.2;
-      this.crystalCores.blue.rotation.z = Math.sin(time * 2.0) * 0.12;
-      this.crystalCores.blue.position.y = 1.05 + Math.sin(time * 2.5) * 0.12;
-    }
-    if (this.crystalCores.red) {
-      this.crystalCores.red.rotation.y -= dt * 1.2;
-      this.crystalCores.red.rotation.x = Math.cos(time * 2.0) * 0.12;
-      this.crystalCores.red.position.y = 1.05 + Math.cos(time * 2.5) * 0.12;
+    const myCtbTeam = this.getMyCtbTeam();
+    const enemyCtbTeam = this.getEnemyCtbTeam();
+    const allyCharge = (this.isCtbMode() && this.ctbEngine?.coreSupport?.[myCtbTeam])
+      ? (this.ctbEngine.coreSupport[myCtbTeam].count / CTB_CORE_SUPPORT_CONFIG.chargeInterval)
+      : 0;
+    const enemyCharge = (this.isCtbMode() && this.ctbEngine?.coreSupport?.[enemyCtbTeam])
+      ? (this.ctbEngine.coreSupport[enemyCtbTeam].count / CTB_CORE_SUPPORT_CONFIG.chargeInterval)
+      : 0;
+
+    const animateCore = (coreGroup, chargeRatio, sign) => {
+      if (!coreGroup || !coreGroup.userData) return;
+      const { crystal, orbitRing, crownRing, crystalMat, ringMat, pillarMat } = coreGroup.userData;
+      const stepCharge = Math.floor(chargeRatio * 5) / 5; // 5 clear stepped levels as charge fills
+      if (crystal) {
+        crystal.rotation.y += dt * (1.1 + stepCharge * 1.6) * sign;
+        crystal.position.y = 0.88 + Math.sin(time * 2.4) * 0.1;
+      }
+      if (orbitRing) {
+        orbitRing.rotation.z += dt * (1.4 + stepCharge * 2.2) * sign;
+        orbitRing.rotation.y += dt * 0.8 * sign;
+      }
+      if (crownRing) {
+        crownRing.position.y = 1.48 + Math.cos(time * 2.4) * 0.06;
+        crownRing.scale.setScalar(1 + stepCharge * 0.18 + Math.sin(time * 4) * 0.03);
+      }
+      if (crystalMat) crystalMat.emissiveIntensity = 0.65 + stepCharge * 1.45;
+      if (ringMat) ringMat.emissiveIntensity = 0.55 + stepCharge * 1.35;
+      if (pillarMat) pillarMat.emissiveIntensity = 0.3 + stepCharge * 0.7;
+    };
+
+    animateCore(this.crystalCores.blue, allyCharge, 1);
+    animateCore(this.crystalCores.red, enemyCharge, -1);
+
+    if (this.coreRipples && this.coreRipples.length > 0) {
+      for (let i = this.coreRipples.length - 1; i >= 0; i--) {
+        const rp = this.coreRipples[i];
+        rp.age += dt;
+        if (rp.age < 0) continue;
+        const p = rp.age / rp.duration;
+        if (p >= 1) {
+          this.scene.remove(rp.mesh);
+          if (rp.mesh.geometry) rp.mesh.geometry.dispose();
+          if (rp.mesh.material) rp.mesh.material.dispose();
+          this.coreRipples.splice(i, 1);
+          continue;
+        }
+        const scale = 1 + p * 8.5;
+        rp.mesh.scale.set(scale, 1, scale);
+        rp.mesh.material.opacity = 0.85 * (1 - p);
+      }
     }
   }
 
@@ -5387,6 +5621,7 @@ class HexBastionGame {
       }
     }
   }
+
 
 
 
@@ -6147,6 +6382,7 @@ class HexBastionGame {
 
 
 
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -6219,6 +6455,7 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
 
 
 
@@ -6582,6 +6819,7 @@ class HexBastionGame {
       }
     }, 850);
   }
+
 
 
 
@@ -7076,6 +7314,7 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
 
 
 
@@ -7806,6 +8045,7 @@ class HexBastionGame {
         stealthed: !!u.stealthed,
         speedBuffTurns: u.speedBuffTurns || 0,
         fortressTurns: ((this.ctbEngine.fortressBuffs || []).find(f => f.unitId === u.id)?.remainingGlobalTurns) || 0,
+        coreBuffs: { ...(u.coreBuffs || { guard: false, offense: false, mobility: false }) },
         flipAnim: (this._pendingFlipKeys && this._pendingFlipKeys.has(key)) ? { progress: 0.0, duration: 0.65 } : null,
         isMoving: false,
         renderPos: { x: pos.x, y: pos.y },
@@ -7987,6 +8227,28 @@ class HexBastionGame {
         this.ctbMode = 'card_target';
         this.ctbPendingCardId = 'position_swap';
         this.ctbCardTargetKeys = this.ctbEngine.getValidCardTargets('position_swap', myCtbTeam).map(h => `${h.q},${h.r}`);
+      }
+    }
+
+    // Core Support HUD (Charge Count & Next Buff Preview for both teams)
+    if (this.ctbEngine?.coreSupport && typeof CTB_CORE_SUPPORT_CONFIG !== 'undefined') {
+      const interval = CTB_CORE_SUPPORT_CONFIG.chargeInterval;
+      const allyCs = this.ctbEngine.coreSupport[myCtbTeam];
+      const enemyCs = this.ctbEngine.coreSupport[this.getEnemyCtbTeam()];
+      const allyNext = allyCs ? this.ctbEngine.getCoreBuffDef(allyCs.nextBuffId) : null;
+      const enemyNext = enemyCs ? this.ctbEngine.getCoreBuffDef(enemyCs.nextBuffId) : null;
+
+      if (this.playerCoreSupportEl && allyCs && allyNext) {
+        this.playerCoreSupportEl.textContent = `⚡ ${allyCs.count}/${interval} | 次: ${allyNext.icon}${allyNext.nameJa}`;
+        this.playerCoreSupportEl.classList.remove('hidden');
+      }
+      if (this.enemyCoreSupportEl && enemyCs && enemyNext) {
+        this.enemyCoreSupportEl.textContent = `⚡ ${enemyCs.count}/${interval} | 次: ${enemyNext.icon}${enemyNext.nameJa}`;
+        this.enemyCoreSupportEl.classList.remove('hidden');
+      }
+      if (this.ctbMobileCoreBarEl && allyCs && enemyCs && allyNext && enemyNext) {
+        this.ctbMobileCoreBarEl.textContent = `🔷${allyCs.count}/${interval}${allyNext.icon}${allyNext.nameJa} | 🔶${enemyCs.count}/${interval}${enemyNext.icon}${enemyNext.nameJa}`;
+        this.ctbMobileCoreBarEl.classList.remove('hidden');
       }
     }
 
@@ -8202,12 +8464,13 @@ class HexBastionGame {
     if (this.ctbMode === 'skill' && this.ctbSkillZoneKeys.includes(hexKey)) {
       const skRes = this.ctbEngine.executeSkill({ q, r });
       if (skRes.ok) {
-        if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'skill', q, r });
+        if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'skill', q, r, coreNextBuffs: { ally: this.ctbEngine.coreSupport.ally.nextBuffId, enemy: this.ctbEngine.coreSupport.enemy.nextBuffId } });
         this.ctbMode = 'idle';
         this.validMoveHexes = [];
         this.ctbAttackZoneKeys = [];
         this.ctbSkillZoneKeys = [];
         this.ctbPlaySkillFX(activeU, skRes);
+        this._ctbCheckCoreSupportTrigger();
         this.ctbSyncUnitsFromEngine();
         this.ctbUpdateHud();
         if (!this.ctbCheckWinner()) {
@@ -8220,11 +8483,12 @@ class HexBastionGame {
     if (this.ctbMode === 'attack' && this.ctbAttackZoneKeys.includes(hexKey)) {
       const atkRes = this.ctbEngine.executeAttack({ q, r });
       if (atkRes) {
-        if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'attack', q, r });
+        if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'attack', q, r, coreNextBuffs: { ally: this.ctbEngine.coreSupport.ally.nextBuffId, enemy: this.ctbEngine.coreSupport.enemy.nextBuffId } });
         this.ctbMode = 'idle';
         this.validMoveHexes = [];
         this.ctbAttackZoneKeys = [];
         this.ctbPlayAttackFX(activeU, atkRes);
+        this._ctbCheckCoreSupportTrigger();
         this.ctbSyncUnitsFromEngine();
         this.ctbUpdateHud();
         if (!this.ctbCheckWinner()) {
@@ -8243,12 +8507,13 @@ class HexBastionGame {
         newDir = ctbClosestDir(activeU, { q, r }, (hq, hr) => this.hexToWorld3D(hq, hr));
       }
       this.ctbEngine.executeRotate(newDir);
-      if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'rotate', newDir });
+      if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'rotate', newDir, coreNextBuffs: { ally: this.ctbEngine.coreSupport.ally.nextBuffId, enemy: this.ctbEngine.coreSupport.enemy.nextBuffId } });
       sounds.playDeploy();
       this.ctbMode = 'idle';
       this.validMoveHexes = [];
       this.ctbAttackZoneKeys = [];
       this.ctbSkillZoneKeys = [];
+      this._ctbCheckCoreSupportTrigger();
       this.ctbSyncUnitsFromEngine();
       this.ctbUpdateHud();
       if (!this.ctbCheckWinner()) this.ctbRunEnemyTurnIfNeeded();
@@ -8276,11 +8541,12 @@ class HexBastionGame {
     const activeU = this.ctbEngine.getActiveUnit();
     if (!activeU || activeU.team !== this.getMyCtbTeam()) return;
     this.ctbEngine.executePostMoveWait();
-    if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'post_move_wait' });
+    if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'post_move_wait', coreNextBuffs: { ally: this.ctbEngine.coreSupport.ally.nextBuffId, enemy: this.ctbEngine.coreSupport.enemy.nextBuffId } });
     sounds.playStep();
     this.ctbMode = 'idle';
     this.validMoveHexes = [];
     this.ctbAttackZoneKeys = [];
+    this._ctbCheckCoreSupportTrigger();
     this.ctbSyncUnitsFromEngine();
     this.ctbUpdateHud();
     if (!this.ctbCheckWinner()) this.ctbRunEnemyTurnIfNeeded();
@@ -8290,11 +8556,12 @@ class HexBastionGame {
     const activeU = this.ctbEngine.getActiveUnit();
     if (!activeU || activeU.team !== this.getMyCtbTeam() || this.ctbAnimating || this.isGameOver) return;
     this.ctbEngine.executeWait();
-    if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'wait' });
+    if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'wait', coreNextBuffs: { ally: this.ctbEngine.coreSupport.ally.nextBuffId, enemy: this.ctbEngine.coreSupport.enemy.nextBuffId } });
     sounds.playStep();
     this.ctbMode = 'idle';
     this.validMoveHexes = [];
     this.ctbAttackZoneKeys = [];
+    this._ctbCheckCoreSupportTrigger();
     this.ctbSyncUnitsFromEngine();
     this.ctbUpdateHud();
     if (!this.ctbCheckWinner()) this.ctbRunEnemyTurnIfNeeded();
@@ -8323,6 +8590,27 @@ class HexBastionGame {
     if (card.id === 'hyper_boost' || card.id === 'turn_shuffle' || card.id === 'spy_satellite') {
       this.triggerBanner(`${card.icon} ${card.nameJa}!`);
     }
+  }
+
+  _ctbCheckCoreSupportTrigger() {
+    const trig = this.ctbEngine?.lastCoreSupportTrigger;
+    if (!trig) return;
+    this.ctbEngine.lastCoreSupportTrigger = null;
+    const isAlly = trig.team === this.getMyCtbTeam();
+    const sideLabel = isAlly ? '🔷 自軍コア支援' : '🔶 敵コア支援';
+    this.spawnCoreRipple(trig.team, trig.buff.color);
+    sounds.playBuff();
+    this.triggerBanner(`${sideLabel}: ${trig.buff.icon} ${trig.buff.nameJa}発動!`);
+    const core = this.ctbEngine.cores?.[trig.team];
+    if (core) {
+      this.showFloatingText(`${trig.buff.icon} コア支援: ${trig.buff.nameJa}!`, this.getHexScreenPos(core.q, core.r), trig.buff.color, { large: true });
+    }
+    (trig.targetIds || []).forEach((uid) => {
+      const u = this.ctbEngine.getUnit(uid);
+      if (u && u.alive) {
+        this.showFloatingText(`${trig.buff.icon} ${trig.buff.nameJa}!`, this.getHexScreenPos(u.q, u.r), trig.buff.color);
+      }
+    });
   }
 
   _ctbCheckSpyBanner() {
@@ -8414,6 +8702,12 @@ class HexBastionGame {
       if (skRes.ok) this.ctbPlaySkillFX(activeU, skRes);
     }
 
+    if (data.coreNextBuffs && this.ctbEngine?.coreSupport) {
+      if (data.coreNextBuffs.ally) this.ctbEngine.coreSupport.ally.nextBuffId = data.coreNextBuffs.ally;
+      if (data.coreNextBuffs.enemy) this.ctbEngine.coreSupport.enemy.nextBuffId = data.coreNextBuffs.enemy;
+    }
+
+    this._ctbCheckCoreSupportTrigger();
     this._ctbCheckSpyBanner();
     this.ctbSyncUnitsFromEngine();
     this.ctbUpdateHud();
@@ -8465,7 +8759,7 @@ class HexBastionGame {
       if (h.invincibleBlocked) {
         this.showFloatingText('0 (🦍無敵!)', pos, '#f59e0b', { large: true });
       } else {
-        const guardTxt = h.guarded ? ' (守護!)' : (h.highGroundBonus ? ' (高台!)' : '');
+        const guardTxt = h.guarded ? ' (守護!)' : (h.coreGuarded ? ' (コア守り!)' : (h.highGroundBonus ? ' (高台!)' : ''));
         this.showFloatingText(`-${h.damage}${guardTxt}`, pos, '#ff4d4f', { large: true });
       }
       if (h.reversed) {
@@ -8550,6 +8844,7 @@ class HexBastionGame {
       }
 
       this.ctbAnimating = false;
+      this._ctbCheckCoreSupportTrigger();
       this._ctbCheckSpyBanner();
       this.ctbSyncUnitsFromEngine();
       this.ctbUpdateHud();
@@ -8571,6 +8866,7 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
 
 
 

@@ -11,6 +11,7 @@ import { HEX_DIRECTIONS, TERRAIN } from '../core/constants.js';
 import {
   CTB_ACTION_COSTS,
   CTB_CARDS_DB,
+  CTB_CORE_SUPPORT_CONFIG,
   CTB_GIMMICKS,
   CTB_STAGES,
   CTB_UNIT_CONFIGS,
@@ -73,6 +74,20 @@ export class CtbTacticsEngine {
     };
     this.spyPendingSwap = null;
     this.lastSpyForcedTrigger = null;
+    this.coreSupport = {
+      ally: { count: 0, nextBuffId: this._pickRandomCoreBuffId() },
+      enemy: { count: 0, nextBuffId: this._pickRandomCoreBuffId() }
+    };
+    this.lastCoreSupportTrigger = null;
+  }
+
+  _pickRandomCoreBuffId() {
+    const buffs = CTB_CORE_SUPPORT_CONFIG.buffs;
+    return buffs[Math.floor(Math.random() * buffs.length)].id;
+  }
+
+  getCoreBuffDef(buffId) {
+    return CTB_CORE_SUPPORT_CONFIG.buffs.find((b) => b.id === buffId) || CTB_CORE_SUPPORT_CONFIG.buffs[0];
   }
 
   _pickRandomDeck(count = 3) {
@@ -96,7 +111,7 @@ export class CtbTacticsEngine {
     return [...DEFAULT_CTB_DECK];
   }
 
-  reset(grid, hexToWorldFn, stageId = null, decks = null) {
+  reset(grid, hexToWorldFn, stageId = null, decks = null, coreSeeds = null) {
     if (stageId && CTB_STAGES[stageId]) {
       this.stage = CTB_STAGES[stageId];
     }
@@ -120,6 +135,11 @@ export class CtbTacticsEngine {
     };
     this.spyPendingSwap = null;
     this.lastSpyForcedTrigger = null;
+    this.coreSupport = {
+      ally: { count: 0, nextBuffId: coreSeeds?.ally || this._pickRandomCoreBuffId() },
+      enemy: { count: 0, nextBuffId: coreSeeds?.enemy || this._pickRandomCoreBuffId() }
+    };
+    this.lastCoreSupportTrigger = null;
 
     const s = this.stage;
     this.cores = {
@@ -158,7 +178,8 @@ export class CtbTacticsEngine {
         skillUsed: false,
         stanceActive: false,
         sealed: false,
-        reversedOnce: false
+        reversedOnce: false,
+        coreBuffs: { guard: false, offense: false, mobility: false }
       };
     };
 
@@ -221,7 +242,9 @@ export class CtbTacticsEngine {
   }
 
   getEffectiveMove(unit) {
-    return unit.moveRange + (unit.quickStepActive ? 2 : 0);
+    return unit.moveRange
+      + (unit.quickStepActive ? 2 : 0)
+      + (unit.coreBuffs?.mobility ? 1 : 0);
   }
 
   getEffectiveRange(unit) {
@@ -237,6 +260,9 @@ export class CtbTacticsEngine {
     }
     if (unit.overdriveActive) {
       atk = Math.round(atk * 1.4);
+    }
+    if (unit.coreBuffs?.offense) {
+      atk = Math.round(atk * 1.1);
     }
     return atk;
   }
@@ -513,8 +539,47 @@ export class CtbTacticsEngine {
 
     this.checkWinCondition();
     if (!this.winner) {
+      this._tickCoreSupport(u.team);
       this.advanceToNextTurn();
     }
+  }
+
+  _tickCoreSupport(team) {
+    const cs = this.coreSupport?.[team];
+    if (!cs || !this.cores?.[team] || this.cores[team].hp <= 0) return;
+    cs.count += 1;
+    if (cs.count < CTB_CORE_SUPPORT_CONFIG.chargeInterval) return;
+
+    const buffId = cs.nextBuffId;
+    const buff = this.getCoreBuffDef(buffId);
+    cs.count = 0;
+    cs.nextBuffId = this._pickRandomCoreBuffId();
+
+    const candidates = this.units
+      .filter((unit) => unit.alive && unit.team === team)
+      .sort((a, b) => (a.ct - b.ct) || (b.speed - a.speed))
+      .slice(0, CTB_CORE_SUPPORT_CONFIG.maxTargets);
+
+    const targetIds = [];
+    const skippedIds = [];
+    for (const target of candidates) {
+      if (!target.coreBuffs) target.coreBuffs = { guard: false, offense: false, mobility: false };
+      if (!target.coreBuffs[buffId]) {
+        target.coreBuffs[buffId] = true;
+        targetIds.push(target.id);
+      } else {
+        skippedIds.push(target.id);
+      }
+    }
+
+    this.lastCoreSupportTrigger = {
+      team,
+      buffId,
+      buff,
+      targetIds,
+      skippedIds,
+      nextBuffId: cs.nextBuffId
+    };
   }
 
   checkWinCondition() {
@@ -551,6 +616,9 @@ export class CtbTacticsEngine {
     u.r = target.r;
     u.key = targetKey;
     this.hasMovedThisTurn = true;
+    if (u.coreBuffs?.mobility) {
+      u.coreBuffs.mobility = false;
+    }
 
     let boostTriggered = false;
     if (this.isBoostPad(u.q, u.r) && !this.boostPadCooldowns.has(targetKey)) {
@@ -636,11 +704,18 @@ export class CtbTacticsEngine {
     let reversed = false;
     let reflectedRotateDir = null;
     let invincibleBlocked = false;
+    let coreGuarded = false;
 
     if (victim.invincibleHits > 0 && dmg > 0) {
       victim.invincibleHits -= 1;
       dmg = 0;
       invincibleBlocked = true;
+    }
+
+    if (dmg > 0 && victim.coreBuffs?.guard) {
+      dmg = Math.max(1, Math.round(dmg * 0.9));
+      victim.coreBuffs.guard = false;
+      coreGuarded = true;
     }
 
     if (dmg > 0) {
@@ -684,6 +759,7 @@ export class CtbTacticsEngine {
       killed,
       reversed,
       invincibleBlocked,
+      coreGuarded,
       newTeam: victim.team,
       newDir: victim.dir,
       reflectedRotateDir
@@ -755,8 +831,11 @@ export class CtbTacticsEngine {
 
     if (hits.length === 0) return null;
 
-    // Attacking breaks stealth on the attacker
+    // Attacking breaks stealth on the attacker & consumes core offense buff
     u.stealthed = false;
+    if (u.coreBuffs?.offense) {
+      u.coreBuffs.offense = false;
+    }
 
     const lastHex = (cfg.piercing || cfg.aoeCone) ? zone[zone.length - 1] : targetHex;
 
@@ -903,8 +982,8 @@ export class CtbTacticsEngine {
       return { ok: false };
     }
 
-    // Attack skills (replace normal attack; can be used after move; stack with Overdrive)
-    const mult = u.overdriveActive ? 1.4 : 1.0;
+    // Attack skills (replace normal attack; can be used after move; stack with Overdrive & Core Offense)
+    const mult = (u.overdriveActive ? 1.4 : 1.0) * (u.coreBuffs?.offense ? 1.1 : 1.0);
     const hits = [];
     let healAmount = 0;
 
@@ -939,6 +1018,9 @@ export class CtbTacticsEngine {
 
     u.skillUsed = true;
     u.stealthed = false;
+    if (u.coreBuffs?.offense) {
+      u.coreBuffs.offense = false;
+    }
 
     let cost = cfg.attackCost;
     if (this.hasMovedThisTurn) {

@@ -2363,6 +2363,27 @@ body {
   font-weight: 700;
 }
 
+.core-support-pill {
+  margin-top: 2px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+  display: inline-block;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(8, 22, 46, 0.85);
+  color: #bae6fd;
+}
+.core-support-pill.enemy {
+  border-color: rgba(251, 113, 133, 0.45);
+  background: rgba(46, 10, 24, 0.85);
+  color: #fecdd3;
+}
+.ctb-mobile-core-bar {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .ctb-deck-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2370,6 +2391,11 @@ body {
   }
   .ctb-deck-card {
     padding: 5px 6px;
+  }
+  .ctb-mobile-core-bar {
+    display: inline-block;
+    font-size: 0.64rem;
+    padding: 1px 5px;
   }
 }
 
