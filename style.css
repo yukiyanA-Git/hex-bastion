@@ -2394,6 +2394,33 @@ body {
   display: none;
 }
 
+.pvp-status-msg {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  text-align: center;
+}
+.pvp-status-msg.error {
+  border-color: rgba(248, 113, 113, 0.75);
+  background: rgba(69, 10, 10, 0.85);
+  color: #fecaca;
+}
+.pvp-status-msg.success {
+  border-color: rgba(52, 211, 153, 0.75);
+  background: rgba(6, 78, 59, 0.85);
+  color: #a7f3d0;
+}
+.pvp-cancel-btn {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(248, 113, 113, 0.65) !important;
+  color: #fca5a5 !important;
+}
+
 .modal-card.victory-theme {
   border-color: #38bdf8;
   box-shadow: 0 0 40px rgba(56, 189, 248, 0.45), inset 0 0 24px rgba(250, 204, 21, 0.14);

@@ -3443,6 +3443,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Match Setup Modal & P2P Setup =================
   renderCtbDeckPicker() {
     const grid = document.getElementById('ctb-deck-grid');
@@ -3651,14 +3652,35 @@ class HexBastionGame {
       startMuteBtn.addEventListener('click', () => this.toggleMute());
     }
 
+    this._pvpConnectTimer = null;
+    this._pvpRemoteDeck = null;
+    this._pvpCoreSeeds = null;
+    this.pvpHostStatusEl = document.getElementById('pvp-host-status');
+    this.pvpHostCancelBtn = document.getElementById('pvp-host-cancel-btn');
+    this.pvpHostWaitTextEl = document.getElementById('pvp-host-wait-text');
+    this.pvpGuestStatusEl = document.getElementById('pvp-guest-status');
+    this.pvpGuestCancelBtn = document.getElementById('pvp-guest-cancel-btn');
+
     this.pvpCreateBtn.addEventListener('click', () => {
       sounds.init();
+      this._cleanupP2P();
       this.pvpCreateBtn.disabled = true;
       this.pvpCreateBtn.textContent = '合言葉を発行中...';
+      this._setPvpStatus('host', 'シグナリングサーバーへ接続中...', 'info');
       const code = 'hb-' + Math.floor(1000 + Math.random() * 9000);
+      this._pvpConnectTimer = setTimeout(() => {
+        if (!this.peer || !this.peer.open) {
+          this._cleanupP2P();
+          this._setPvpStatus('host', '⏱️ シグナリング接続がタイムアウトしました。再試行してください。', 'error');
+          this.pvpCreateBtn.disabled = false;
+          this.pvpCreateBtn.textContent = '部屋を作成し合言葉を発行';
+        }
+      }, 15000);
+
       try {
-        this.peer = new Peer(code);
+        this.peer = this._createPeerInstance(code);
         this.peer.on('open', (id) => {
+          if (this._pvpConnectTimer) { clearTimeout(this._pvpConnectTimer); this._pvpConnectTimer = null; }
           this.isHost = true;
           this.myTeam = 'blue';
           this.enemyTeam = 'red';
@@ -3666,43 +3688,79 @@ class HexBastionGame {
           this.hostCodeVal.value = id;
           this.hostRoomInfo.classList.remove('hidden');
           this.pvpCreateBtn.textContent = '部屋を作成しました';
+          this._setPvpStatus('host', 'シグナリング接続済み・相手の参加待ち', 'success');
+          if (this.pvpHostWaitTextEl) this.pvpHostWaitTextEl.textContent = 'シグナリング接続済み・相手の接続を待機中...';
         });
 
         this.peer.on('connection', (connection) => {
           this.conn = connection;
+          this._setPvpStatus('host', '相手の接続を受信！P2P確立中...', 'info');
+          if (this.pvpHostWaitTextEl) this.pvpHostWaitTextEl.textContent = '相手の接続を受信！接続確立中...';
           this.setupP2PConnection();
         });
 
         this.peer.on('error', (err) => {
-          alert('接続エラー: ' + err);
+          if (this._pvpConnectTimer) { clearTimeout(this._pvpConnectTimer); this._pvpConnectTimer = null; }
+          this._cleanupP2P();
+          this._setPvpStatus('host', `❌ ${this._formatPeerErrorJa(err, code)}`, 'error');
           this.pvpCreateBtn.disabled = false;
           this.pvpCreateBtn.textContent = '部屋を作成し合言葉を発行';
         });
-      } catch(e){}
+      } catch (e) {
+        if (this._pvpConnectTimer) { clearTimeout(this._pvpConnectTimer); this._pvpConnectTimer = null; }
+        this._setPvpStatus('host', `❌ 初期化エラー: ${e?.message || e}`, 'error');
+        this.pvpCreateBtn.disabled = false;
+        this.pvpCreateBtn.textContent = '部屋を作成し合言葉を発行';
+      }
     });
+
+    if (this.pvpHostCancelBtn) {
+      this.pvpHostCancelBtn.addEventListener('click', () => {
+        sounds.init();
+        this._cleanupP2P();
+        this.hostRoomInfo.classList.add('hidden');
+        this.pvpCreateBtn.disabled = false;
+        this.pvpCreateBtn.textContent = '部屋を作成し合言葉を発行';
+        this._setPvpStatus('host', '部屋をキャンセルしました。', 'info');
+      });
+    }
 
     this.copyHostCodeBtn.addEventListener('click', () => {
       sounds.init();
       this.hostCodeVal.select();
-      navigator.clipboard.writeText(this.hostCodeVal.value);
-      alert('合言葉をコピーしました！相手に共有してください。');
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(this.hostCodeVal.value);
+      this._setPvpStatus('host', `合言葉「${this.hostCodeVal.value}」をコピーしました。相手に共有してください。`, 'success');
     });
 
     this.guestJoinBtn.addEventListener('click', () => {
       sounds.init();
       const code = this.guestCodeVal.value.trim().toLowerCase();
       if (!code) {
-        alert('合言葉を入力してください');
+        this._setPvpStatus('guest', '⚠️ 合言葉を入力してください（例: hb-1234）', 'error');
         return;
       }
 
+      this._cleanupP2P();
       this.guestJoinBtn.disabled = true;
       this.guestJoinBtn.textContent = '接続中...';
+      if (this.pvpGuestCancelBtn) this.pvpGuestCancelBtn.classList.remove('hidden');
+      this._setPvpStatus('guest', 'シグナリングサーバーへ接続中...', 'info');
+
+      this._pvpConnectTimer = setTimeout(() => {
+        if (!this.conn || !this.conn.open) {
+          this._cleanupP2P();
+          this._setPvpStatus('guest', `⏱️ 接続タイムアウト（20秒）。合言葉「${code}」やホストの待機状態を確認して再試行してください。`, 'error');
+          this.guestJoinBtn.disabled = false;
+          this.guestJoinBtn.textContent = '再試行する';
+          if (this.pvpGuestCancelBtn) this.pvpGuestCancelBtn.classList.add('hidden');
+        }
+      }, 20000);
 
       try {
-        this.peer = new Peer();
+        this.peer = this._createPeerInstance();
         this.peer.on('open', () => {
-          this.conn = this.peer.connect(code);
+          this._setPvpStatus('guest', `シグナリング接続済み → 部屋「${code}」へP2P接続中...`, 'info');
+          this.conn = this.peer.connect(code, { reliable: true });
           this.isHost = false;
           this.myTeam = 'red';
           this.enemyTeam = 'blue';
@@ -3711,12 +3769,32 @@ class HexBastionGame {
         });
 
         this.peer.on('error', (err) => {
-          alert('接続失敗: ' + err);
+          if (this._pvpConnectTimer) { clearTimeout(this._pvpConnectTimer); this._pvpConnectTimer = null; }
+          this._cleanupP2P();
+          this._setPvpStatus('guest', `❌ ${this._formatPeerErrorJa(err, code)}`, 'error');
           this.guestJoinBtn.disabled = false;
-          this.guestJoinBtn.textContent = '参加する';
+          this.guestJoinBtn.textContent = '再試行する';
+          if (this.pvpGuestCancelBtn) this.pvpGuestCancelBtn.classList.add('hidden');
         });
-      } catch(e){}
+      } catch (e) {
+        if (this._pvpConnectTimer) { clearTimeout(this._pvpConnectTimer); this._pvpConnectTimer = null; }
+        this._setPvpStatus('guest', `❌ 接続開始エラー: ${e?.message || e}`, 'error');
+        this.guestJoinBtn.disabled = false;
+        this.guestJoinBtn.textContent = '再試行する';
+        if (this.pvpGuestCancelBtn) this.pvpGuestCancelBtn.classList.add('hidden');
+      }
     });
+
+    if (this.pvpGuestCancelBtn) {
+      this.pvpGuestCancelBtn.addEventListener('click', () => {
+        sounds.init();
+        this._cleanupP2P();
+        this.guestJoinBtn.disabled = false;
+        this.guestJoinBtn.textContent = '参加する';
+        this.pvpGuestCancelBtn.classList.add('hidden');
+        this._setPvpStatus('guest', '接続をキャンセルしました。', 'info');
+      });
+    }
 
     // Start Page Quick Manual Buttons
     const startOpenHelpBtn = document.getElementById('start-open-help-btn');
@@ -3923,14 +4001,76 @@ class HexBastionGame {
     sounds.playStep();
   }
 
+  _createPeerInstance(id = undefined) {
+    const opts = {
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:stun.cloudflare.com:3478' }
+        ]
+      }
+    };
+    const qs = new URLSearchParams(window.location.search);
+    if (qs.get('peer_host')) {
+      opts.host = qs.get('peer_host');
+      if (qs.get('peer_port')) opts.port = Number(qs.get('peer_port'));
+      if (qs.get('peer_path')) opts.path = qs.get('peer_path');
+      opts.secure = window.location.protocol === 'https:';
+    }
+    return id ? new Peer(id, opts) : new Peer(opts);
+  }
+
+  _cleanupP2P() {
+    if (this._pvpConnectTimer) {
+      clearTimeout(this._pvpConnectTimer);
+      this._pvpConnectTimer = null;
+    }
+    if (this.conn) {
+      try { this.conn.close(); } catch (e) {}
+      this.conn = null;
+    }
+    if (this.peer) {
+      try { this.peer.destroy(); } catch (e) {}
+      this.peer = null;
+    }
+  }
+
+  _setPvpStatus(role, text, kind = 'info') {
+    const el = role === 'host' ? this.pvpHostStatusEl : this.pvpGuestStatusEl;
+    if (!el) return;
+    el.textContent = text;
+    el.className = `pvp-status-msg${kind === 'error' ? ' error' : (kind === 'success' ? ' success' : '')}`;
+    el.classList.remove('hidden');
+  }
+
+  _formatPeerErrorJa(err, code = '') {
+    const t = err?.type || '';
+    if (t === 'peer-unavailable') return `指定された合言葉「${code}」の部屋が見つかりません（未作成または終了済み）。`;
+    if (t === 'unavailable-id') return `部屋IDが重複しました。もう一度部屋を作成してください。`;
+    if (t === 'network' || t === 'server-error' || t === 'socket-error') return `シグナリングサーバーへの接続に失敗しました（${t}）。`;
+    if (t === 'webrtc') return `WebRTC通信の確立に失敗しました（ネットワーク/NAT制限の可能性）。`;
+    return `接続エラー (${t || err?.message || err})`;
+  }
+
   setupP2PConnection() {
     const handleOpen = () => {
+      if (this._pvpConnectTimer) {
+        clearTimeout(this._pvpConnectTimer);
+        this._pvpConnectTimer = null;
+      }
       this.isPvP = true;
       this.badgePvp.textContent = 'ONLINE PVP';
       this.badgePvp.style.color = '#34d399';
+      this._setPvpStatus(this.isHost ? 'host' : 'guest', '✅ 接続確立！対戦を開始します...', 'success');
+      if (this.pvpGuestCancelBtn) this.pvpGuestCancelBtn.classList.add('hidden');
       this.startModal.classList.add('hidden');
 
       if (this.isHost) {
+        this._pvpRemoteDeck = null;
+        this._pvpCoreSeeds = null;
         this.applyGameModeSettings();
         this.startNewGame(false);
 
@@ -3939,13 +4079,18 @@ class HexBastionGame {
           mode: this.gameMode,
           draftTimer: this.draftTimeLimit,
           rate: this.myRate,
+          hostDeck: this.selectedCtbDeck,
+          coreSeeds: this.ctbEngine?.coreSupport ? {
+            ally: this.ctbEngine.coreSupport.ally.nextBuffId,
+            enemy: this.ctbEngine.coreSupport.enemy.nextBuffId
+          } : null,
           cards: this.myCards.map(c => ({ id: c.id, name: c.name, icon: c.icon, desc: c.desc, tag: c.tag }))
         });
       } else {
-        // Guest sends back HANDSHAKE_GUEST with cards & rate
         this.sendP2P({
           type: 'HANDSHAKE_GUEST',
           rate: this.myRate,
+          guestDeck: this.selectedCtbDeck,
           cards: this.myCards.map(c => ({ id: c.id, name: c.name, icon: c.icon, desc: c.desc, tag: c.tag }))
         });
       }
@@ -3959,8 +4104,19 @@ class HexBastionGame {
 
     if (this.conn) {
       this.conn.on('data', (data) => this.handleP2PData(data));
+      this.conn.on('error', (err) => {
+        if (this._pvpConnectTimer) { clearTimeout(this._pvpConnectTimer); this._pvpConnectTimer = null; }
+        this._setPvpStatus(this.isHost ? 'host' : 'guest', `❌ データ通信エラー: ${err?.message || err}`, 'error');
+        if (!this.isHost && this.guestJoinBtn) {
+          this.guestJoinBtn.disabled = false;
+          this.guestJoinBtn.textContent = '再試行する';
+          if (this.pvpGuestCancelBtn) this.pvpGuestCancelBtn.classList.add('hidden');
+        }
+      });
       this.conn.on('close', () => {
-        alert('対戦相手が切断しました。');
+        if (this.isBattleActive && !this.isGameOver) {
+          alert('対戦相手が切断しました。');
+        }
         this.isPvP = false;
         this.badgePvp.textContent = 'VS CPU';
       });
@@ -3988,13 +4144,23 @@ class HexBastionGame {
       case 'HANDSHAKE_GUEST':
         this.enemyRate = data.rate || 100;
         this.enemyCards = data.cards || [];
-        this.updateEnemyCardsUI();
+        if (Array.isArray(data.guestDeck) && data.guestDeck.length === 3 && this.isCtbMode() && this.ctbEngine) {
+          this.ctbEngine.cardsByTeam.enemy = data.guestDeck.map((id) => {
+            const def = CTB_CARDS_DB.find((c) => c.id === id) || CTB_CARDS_DB[0];
+            return { ...def, instanceId: `ctb_enemy_${def.id}`, used: false };
+          });
+          this.ctbUpdateHud();
+        } else {
+          this.updateEnemyCardsUI();
+        }
         break;
       case 'HANDSHAKE':
         this.startModal.classList.add('hidden'); // Double ensure startModal is closed on guest!
         if (data.draftTimer !== undefined) {
           this.draftTimeLimit = data.draftTimer;
         }
+        this._pvpRemoteDeck = Array.isArray(data.hostDeck) ? data.hostDeck : null;
+        this._pvpCoreSeeds = data.coreSeeds || null;
         if (data.mode) {
           this.gameMode = data.mode;
           this.applyGameModeSettings();
@@ -4104,6 +4270,7 @@ class HexBastionGame {
       if (u) u.shield = (u.shield || 0) + 1;
     }
   }
+
 
 
 
@@ -4427,6 +4594,7 @@ class HexBastionGame {
     }
     return true;
   }
+
 
 
 
@@ -5864,6 +6032,7 @@ class HexBastionGame {
 
 
 
+
   // ================= Movement & Rotation =================
   rotateUnit(unit, delta) {
     if (!unit) return;
@@ -6630,6 +6799,7 @@ class HexBastionGame {
 
 
 
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -6702,6 +6872,7 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
 
 
 
@@ -7072,6 +7243,7 @@ class HexBastionGame {
       }
     }, 850);
   }
+
 
 
 
@@ -7724,6 +7896,7 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
 
 
 
@@ -8414,8 +8587,10 @@ class HexBastionGame {
       this.ctbPreviewWeight = 0;
       this.coreCollapse = { blue: 0, red: 0 };
       const myCtbTeam = this.getMyCtbTeam();
-      const decks = myCtbTeam === 'ally' ? { ally: this.selectedCtbDeck } : { enemy: this.selectedCtbDeck };
-      this.ctbEngine.reset(this.grid, (q, r) => this.hexToWorld3D(q, r), this.getCtbStageId(), decks);
+      const decks = myCtbTeam === 'ally'
+        ? { ally: this.selectedCtbDeck, enemy: this._pvpRemoteDeck || undefined }
+        : { ally: this._pvpRemoteDeck || undefined, enemy: this.selectedCtbDeck };
+      this.ctbEngine.reset(this.grid, (q, r) => this.hexToWorld3D(q, r), this.getCtbStageId(), decks, this._pvpCoreSeeds || null);
       this.ctbSyncUnitsFromEngine();
       this.ctbRenderCards();
       this.ctbUpdateHud();
@@ -9518,6 +9693,7 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
 
 
 

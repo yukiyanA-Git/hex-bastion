@@ -319,12 +319,14 @@
 
           <div class="host-action-area">
             <button id="pvp-create-btn" class="primary-btn">部屋を作成し合言葉を発行</button>
+            <div id="pvp-host-status" class="pvp-status-msg hidden"></div>
             <div id="host-room-info" class="code-box hidden">
               <span class="code-label">招待合言葉:</span>
               <input type="text" id="host-code-val" readonly>
               <button id="copy-host-code-btn" class="copy-btn">コピー</button>
+              <button id="pvp-host-cancel-btn" class="copy-btn pvp-cancel-btn" type="button">キャンセル</button>
               <div class="waiting-indicator">
-                <span class="pulse-dot"></span> 相手の接続を待機中... (接続されると相手の画面も自動で始まります)
+                <span class="pulse-dot"></span> <span id="pvp-host-wait-text">シグナリング接続済み・相手の接続を待機中...</span>
               </div>
             </div>
           </div>
@@ -332,11 +334,13 @@
 
         <!-- PVP Guest View -->
         <div id="pvp-guest-view" class="hidden">
-          <p class="guest-instruction">相手（ホスト）から共有された合言葉を入力してください。<br>ホストが選んだドラフト設定で自動的に同期して開始します。</p>
+          <p class="guest-instruction">相手（ホスト）から共有された合言葉を入力してください。<br>ホストが選んだ対戦規模で自動的に同期して開始します。</p>
           <div class="join-row">
             <input type="text" id="guest-code-val" placeholder="合言葉を入力 (例: hb-3829)">
             <button id="guest-join-btn" class="primary-btn">参加する</button>
+            <button id="pvp-guest-cancel-btn" class="copy-btn pvp-cancel-btn hidden" type="button">キャンセル</button>
           </div>
+          <div id="pvp-guest-status" class="pvp-status-msg hidden"></div>
         </div>
 
         <!-- PVP Random Matchmaking View -->
