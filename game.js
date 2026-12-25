@@ -709,6 +709,13 @@ const CTB_UNIT_CONFIGS = {
     arcMode: 'CONE', // Forward 120° cone
     coreGuard: false,
     frontArmor: 0,
+    skill: {
+      id: 'arrow_recall',
+      nameJa: '帰還',
+      icon: '↩️',
+      category: 'support',
+      descJa: '自軍コア正面マス（塞がっていれば最寄りのコア隣接空きマス）へ戻り敵コア方向を向く。行動回数を消費せずそのまま通常行動可。'
+    },
     desc: '高機動・高速ターン。移動範囲2・射程3（前方扇状）。先陣を切って高台や加速パネルを確保する。'
   },
   railgun: {
@@ -729,6 +736,16 @@ const CTB_UNIT_CONFIGS = {
     arcMode: 'LINE', // Straight piercing line
     coreGuard: false,
     frontArmor: 0,
+    skill: {
+      id: 'railgun_meteor',
+      nameJa: 'メテオ',
+      icon: '☄️',
+      category: 'attack',
+      castRange: 5,
+      splashRadius: 1,
+      damage: 12,
+      descJa: '5マス以内の着弾点とその周囲1マスにいる敵駒全員へ12ダメージ（空マス可、障害物・高台・向き無視、コア無効）。'
+    },
     desc: '防壁・敵駒を貫通する直線4マス砲。重い行動だが、高台に乗れば射程5・火力1.3倍の必殺砲台。'
   },
   ironclad: {
@@ -749,6 +766,17 @@ const CTB_UNIT_CONFIGS = {
     arcMode: 'CONE',
     coreGuard: true, // Adjacent to own Core reduces Core damage by 35%
     frontArmor: 0.25, // 25% damage reduction when hit from the front
+    skill: {
+      id: 'ironclad_drain',
+      nameJa: 'ドレイン',
+      icon: '🩸',
+      category: 'attack',
+      range: 1,
+      ratio: 0.30,
+      maxDamage: 20,
+      healRatio: 0.5,
+      descJa: '隣接敵駒1体へ現存HPの30%（上限20・切捨）ダメージを与え、与ダメの半分（切捨）を回復する。'
+    },
     desc: '高耐久の盾役。正面被ダメ25%軽減＆自軍コア隣接時にコア被ダメ35%軽減（守護）を発動。'
   },
   spread: {
@@ -770,6 +798,15 @@ const CTB_UNIT_CONFIGS = {
     arcMode: 'CONE',
     coreGuard: false,
     frontArmor: 0,
+    skill: {
+      id: 'spread_nova',
+      nameJa: '円範囲',
+      icon: '💥',
+      category: 'attack',
+      radius: 2,
+      damage: 8,
+      descJa: '周囲2マス以内の敵駒全員へ8ダメージ（向き・障害物・高台無視、コア・味方無効）。'
+    },
     desc: '近〜中距離の扇状制圧砲。射程2の前方扇状にいる敵をまとめて同時攻撃する。'
   },
   reflector: {
@@ -790,6 +827,13 @@ const CTB_UNIT_CONFIGS = {
     arcMode: 'CONE',
     coreGuard: false,
     frontArmor: 0.35, // 35% front prism armor
+    skill: {
+      id: 'reflector_stance',
+      nameJa: '反射姿勢',
+      icon: '🪞',
+      category: 'support',
+      descJa: '次の自分の番まで射程2以上の攻撃を受けたとき、攻撃者の向きを60度（離れる側）へずらす。'
+    },
     desc: 'プリズム装甲の遊撃盾。正面からの被ダメを35%軽減しつつ素早く前線を支える。'
   },
   disruptor: {
@@ -807,11 +851,17 @@ const CTB_UNIT_CONFIGS = {
     attackLabelJa: '遅延波',
     attackWeightLabel: '中',
     piercing: false,
-    ctDelayOnHit: 25, // Delays victim's next CTB turn by +25
     arcMode: 'CONE',
     coreGuard: false,
     frontArmor: 0,
-    desc: '妨害パルス砲。攻撃を当てた敵の次回行動CTを+25遅延させ、行動順を崩す。'
+    skill: {
+      id: 'disruptor_seal',
+      nameJa: '封印',
+      icon: '🔇',
+      category: 'support',
+      descJa: '次に番が来る敵駒1体の次の番でのカードとスキル使用を封じる。'
+    },
+    desc: '中距離パルス砲。スキル「封印」で次に動く敵のカードとスキルを封じる。'
   }
 };
 
@@ -1079,7 +1129,11 @@ class CtbTacticsEngine {
         alive: true,
         speedBuffTurns: 0,
         quickStepActive: false,
-        overdriveActive: false
+        overdriveActive: false,
+        skillUsed: false,
+        stanceActive: false,
+        sealed: false,
+        reversedOnce: false
       };
     };
 
@@ -1175,6 +1229,7 @@ class CtbTacticsEngine {
     }
     this.activeUnitId = next.id;
     this.hasMovedThisTurn = false;
+    next.stanceActive = false; // Reflector stance lasts until its next turn begins
     return next;
   }
 
@@ -1350,6 +1405,7 @@ class CtbTacticsEngine {
     if (u.speedBuffTurns > 0) u.speedBuffTurns -= 1;
     u.quickStepActive = false;
     u.overdriveActive = false;
+    u.sealed = false; // Seal expires at the end of the sealed unit's turn
     this.hasMovedThisTurn = false;
     this.turnCount += 1;
 
@@ -1451,6 +1507,91 @@ class CtbTacticsEngine {
     return { ok: true, unit: u };
   }
 
+  checkPinchCondition(victim, attackerTeam) {
+    for (let d = 0; d < 3; d++) {
+      const d1 = HEX_DIRECTIONS[d];
+      const d2 = HEX_DIRECTIONS[d + 3];
+      const u1 = this.units.find((u) => u.alive && u.team === attackerTeam && u.q === victim.q + d1.q && u.r === victim.r + d1.r);
+      const u2 = this.units.find((u) => u.alive && u.team === attackerTeam && u.q === victim.q + d2.q && u.r === victim.r + d2.r);
+      if (u1 && u2) return true;
+    }
+    return false;
+  }
+
+  computeReflectAwayDir(attacker, reflector) {
+    const wf = this.hexToWorldFn(reflector.q, reflector.r);
+    const wa = this.hexToWorldFn(attacker.q, attacker.r);
+    const ax = wa.x - wf.x;
+    const az = wa.z - wf.z;
+    const aLen = Math.hypot(ax, az) || 1;
+    const nx = ax / aLen;
+    const nz = az / aLen;
+
+    const cwDir = (attacker.dir + 1) % 6;
+    const ccwDir = (attacker.dir + 5) % 6;
+    const dotFor = (dir) => {
+      const dv = HEX_DIRECTIONS[dir];
+      const dw = this.hexToWorldFn(dv.q, dv.r);
+      const dLen = Math.hypot(dw.x, dw.z) || 1;
+      return nx * (dw.x / dLen) + nz * (dw.z / dLen);
+    };
+    const cwDot = dotFor(cwDir);
+    const ccwDot = dotFor(ccwDir);
+    // Prefer direction pointing furthest away from Reflector; ties go clockwise
+    return (ccwDot > cwDot + 1e-6) ? ccwDir : cwDir;
+  }
+
+  applyDamageToCtbUnit(victim, dmg, attacker, options = {}) {
+    let killed = false;
+    let reversed = false;
+    let reflectedRotateDir = null;
+
+    if (dmg > 0) {
+      victim.hp = Math.max(0, victim.hp - dmg);
+      if (attacker && attacker.team === 'ally') this.totalDamageDealt += dmg;
+
+      if (victim.hp <= 0) {
+        if (!victim.reversedOnce && attacker && this.checkPinchCondition(victim, attacker.team)) {
+          const oldTeam = victim.team;
+          victim.team = attacker.team;
+          victim.reversedOnce = true;
+          victim.hp = Math.max(1, Math.ceil(victim.maxHp * 0.3));
+          victim.dir = ctbClosestDir(victim, this.cores[oldTeam], this.hexToWorldFn);
+          const vCfg = CTB_UNIT_CONFIGS[victim.kind];
+          victim.ct = this.computeWaitTicks(victim, vCfg.attackCost);
+          victim.stanceActive = false;
+          victim.sealed = false;
+          // skillUsed is preserved across reversal
+          reversed = true;
+        } else {
+          victim.alive = false;
+          killed = true;
+        }
+      }
+    }
+
+    if (victim.alive && !reversed && victim.stanceActive && attacker && attacker.alive && !options.ignoreReflect) {
+      if (ctbHexDist(attacker, victim) >= 2) {
+        const newDir = this.computeReflectAwayDir(attacker, victim);
+        attacker.dir = newDir;
+        reflectedRotateDir = newDir;
+      }
+    }
+
+    return {
+      targetType: 'unit',
+      targetId: victim.id,
+      q: victim.q,
+      r: victim.r,
+      damage: dmg,
+      killed,
+      reversed,
+      newTeam: victim.team,
+      newDir: victim.dir,
+      reflectedRotateDir
+    };
+  }
+
   executeAttack(targetHex) {
     const u = this.getActiveUnit();
     if (!u || this.winner) return null;
@@ -1508,24 +1649,9 @@ class CtbTacticsEngine {
             unitDmg = Math.max(1, Math.round(unitDmg * (1 - vCfg.frontArmor)));
           }
         }
-        victim.hp = Math.max(0, victim.hp - unitDmg);
-        if (u.team === 'ally') this.totalDamageDealt += unitDmg;
-        const killed = victim.hp <= 0;
-        if (killed) victim.alive = false;
-        const ctDelayed = (!killed && cfg.ctDelayOnHit) ? cfg.ctDelayOnHit : 0;
-        if (ctDelayed > 0) {
-          victim.ct += ctDelayed;
-        }
-        hits.push({
-          targetType: 'unit',
-          targetId: victim.id,
-          q: h.q,
-          r: h.r,
-          damage: unitDmg,
-          killed,
-          highGroundBonus: hg,
-          ctDelayed
-        });
+        const res = this.applyDamageToCtbUnit(victim, unitDmg, u);
+        res.highGroundBonus = hg;
+        hits.push(res);
       }
     }
 
@@ -1567,9 +1693,181 @@ class CtbTacticsEngine {
     return null;
   }
 
+  findRecallDestination(u) {
+    const allyCore = this.cores[u.team];
+    const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
+    const enemyCore = this.cores[enemyTeam];
+    const frontDir = ctbClosestDir(allyCore, enemyCore, this.hexToWorldFn);
+    const frontVec = HEX_DIRECTIONS[frontDir];
+    const frontHex = { q: allyCore.q + frontVec.q, r: allyCore.r + frontVec.r };
+
+    const isFree = (q, r) => {
+      const cell = this.grid.get(`${q},${r}`);
+      if (!cell || cell.terrain === TERRAIN.OBSTACLE) return false;
+      if (q === this.cores.ally.q && r === this.cores.ally.r) return false;
+      if (q === this.cores.enemy.q && r === this.cores.enemy.r) return false;
+      return !this.units.some((other) => other.alive && other.id !== u.id && other.q === q && other.r === r);
+    };
+
+    if (isFree(frontHex.q, frontHex.r)) return frontHex;
+
+    // Fallback: closest free hex adjacent to own core relative to frontHex
+    let best = null;
+    let bestDist = Infinity;
+    for (const d of HEX_DIRECTIONS) {
+      const q = allyCore.q + d.q;
+      const r = allyCore.r + d.r;
+      if (!isFree(q, r)) continue;
+      const dist = ctbHexDist({ q, r }, frontHex);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = { q, r };
+      }
+    }
+    return best;
+  }
+
+  canUseSkill(u) {
+    if (!u || !u.alive || u.skillUsed || u.sealed || this.winner) return false;
+    const cfg = CTB_UNIT_CONFIGS[u.kind];
+    if (!cfg || !cfg.skill) return false;
+    if (cfg.skill.category === 'support') {
+      if (this.hasMovedThisTurn) return false;
+      if (cfg.skill.id === 'arrow_recall') return !!this.findRecallDestination(u);
+      if (cfg.skill.id === 'disruptor_seal') {
+        const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
+        return this.units.some((e) => e.alive && e.team === enemyTeam);
+      }
+      return true;
+    }
+    return this.getValidSkillTargets(u).length > 0;
+  }
+
+  getValidSkillTargets(u) {
+    const cfg = CTB_UNIT_CONFIGS[u.kind];
+    if (!cfg || !cfg.skill) return [];
+    const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
+    const enemies = this.units.filter((e) => e.alive && e.team === enemyTeam);
+
+    if (cfg.skill.id === 'spread_nova') {
+      // Returns all enemy hexes within radius 2 (if >= 1, skill can fire)
+      return enemies.filter((e) => ctbHexDist(u, e) <= cfg.skill.radius).map((e) => ({ q: e.q, r: e.r }));
+    }
+    if (cfg.skill.id === 'railgun_meteor') {
+      // Any hex (including empty) within castRange 5
+      const targets = [];
+      this.grid.forEach((cell) => {
+        if (ctbHexDist(u, cell) <= cfg.skill.castRange) {
+          targets.push({ q: cell.q, r: cell.r });
+        }
+      });
+      return targets;
+    }
+    if (cfg.skill.id === 'ironclad_drain') {
+      return enemies.filter((e) => ctbHexDist(u, e) === 1).map((e) => ({ q: e.q, r: e.r }));
+    }
+    return [];
+  }
+
+  executeSkill(targetHex = null) {
+    const u = this.getActiveUnit();
+    if (!this.canUseSkill(u)) return { ok: false };
+    const cfg = CTB_UNIT_CONFIGS[u.kind];
+    const sk = cfg.skill;
+    const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
+
+    // Support skills (do NOT consume turn action)
+    if (sk.category === 'support') {
+      if (sk.id === 'arrow_recall') {
+        const dest = this.findRecallDestination(u);
+        if (!dest) return { ok: false };
+        u.q = dest.q;
+        u.r = dest.r;
+        u.key = `${dest.q},${dest.r}`;
+        u.dir = ctbClosestDir(u, this.cores[enemyTeam], this.hexToWorldFn);
+        u.skillUsed = true;
+        return { ok: true, category: 'support', skillId: sk.id, unit: u, dest };
+      }
+      if (sk.id === 'reflector_stance') {
+        u.stanceActive = true;
+        u.skillUsed = true;
+        return { ok: true, category: 'support', skillId: sk.id, unit: u };
+      }
+      if (sk.id === 'disruptor_seal') {
+        const enemies = this.units
+          .filter((e) => e.alive && e.team === enemyTeam)
+          .sort((a, b) => a.ct - b.ct);
+        if (enemies.length === 0) return { ok: false };
+        const target = enemies[0];
+        target.sealed = true;
+        u.skillUsed = true;
+        return { ok: true, category: 'support', skillId: sk.id, unit: u, sealedTarget: target };
+      }
+      return { ok: false };
+    }
+
+    // Attack skills (replace normal attack; can be used after move; stack with Overdrive)
+    const mult = u.overdriveActive ? 1.4 : 1.0;
+    const hits = [];
+    let healAmount = 0;
+
+    if (sk.id === 'spread_nova') {
+      const victims = this.units.filter((e) => e.alive && e.team === enemyTeam && ctbHexDist(u, e) <= sk.radius);
+      if (victims.length === 0) return { ok: false };
+      const dmg = Math.round(sk.damage * mult);
+      for (const v of victims) {
+        hits.push(this.applyDamageToCtbUnit(v, dmg, u));
+      }
+    } else if (sk.id === 'railgun_meteor') {
+      if (!targetHex || ctbHexDist(u, targetHex) > sk.castRange) return { ok: false };
+      const victims = this.units.filter((e) => e.alive && e.team === enemyTeam && ctbHexDist(targetHex, e) <= sk.splashRadius);
+      const dmg = Math.round(sk.damage * mult);
+      for (const v of victims) {
+        hits.push(this.applyDamageToCtbUnit(v, dmg, u));
+      }
+    } else if (sk.id === 'ironclad_drain') {
+      if (!targetHex || ctbHexDist(u, targetHex) !== 1) return { ok: false };
+      const victim = this.units.find((e) => e.alive && e.team === enemyTeam && e.q === targetHex.q && e.r === targetHex.r);
+      if (!victim) return { ok: false };
+      const baseDrain = Math.min(sk.maxDamage, Math.floor(victim.hp * sk.ratio));
+      const dmg = Math.round(baseDrain * mult);
+      hits.push(this.applyDamageToCtbUnit(victim, dmg, u, { ignoreReflect: true }));
+      healAmount = Math.floor(dmg * sk.healRatio);
+      if (healAmount > 0 && u.alive) {
+        u.hp = Math.min(u.maxHp, u.hp + healAmount);
+      }
+    } else {
+      return { ok: false };
+    }
+
+    u.skillUsed = true;
+    if (u.overdriveActive) {
+      const odCard = this.getCardsForTeam(u.team).find((c) => c.id === 'overdrive' && !c.used);
+      if (odCard) odCard.used = true;
+    }
+
+    let cost = u.overdriveActive ? CTB_ACTION_COSTS.overdrive_attack : cfg.attackCost;
+    if (this.hasMovedThisTurn) {
+      cost += CTB_ACTION_COSTS.move;
+    }
+    const boost = !!u._boostTriggeredThisTurn;
+    u._boostTriggeredThisTurn = false;
+    this.finishUnitTurn(u, cost, boost);
+
+    return {
+      ok: true,
+      category: 'attack',
+      skillId: sk.id,
+      unit: u,
+      targetHex: targetHex || { q: u.q, r: u.r },
+      hits,
+      healAmount
+    };
+  }
+
   useCard(cardId, team = 'ally') {
     const u = this.getActiveUnit();
-    if (!u || u.team !== team || this.winner) return { ok: false };
+    if (!u || u.team !== team || u.sealed || this.winner) return { ok: false };
     const card = this.getCardsForTeam(team).find((c) => c.id === cardId && !c.used);
     if (!card) return { ok: false };
 
@@ -1597,7 +1895,10 @@ class CtbTacticsEngine {
     }
 
     if (cardId === 'overdrive') {
-      if (this.getValidAttackTargets(u).length === 0) return { ok: false };
+      const hasAttack = this.getValidAttackTargets(u).length > 0;
+      const cfg = CTB_UNIT_CONFIGS[u.kind];
+      const hasAtkSkill = cfg.skill && cfg.skill.category === 'attack' && this.canUseSkill(u);
+      if (!hasAttack && !hasAtkSkill) return { ok: false };
       u.quickStepActive = false;
       u.overdriveActive = true;
       return { ok: true, card, caster: u };
@@ -1620,6 +1921,47 @@ class CtbTacticsEngine {
     const cfg = CTB_UNIT_CONFIGS[u.kind];
     const allyCore = this.cores.ally;
     const enemyCore = this.cores.enemy;
+    const allies = this.units.filter((a) => a.alive && a.team === 'ally');
+
+    // 0. CPU Skill Check (Support skills before moving/acting, Attack skills when condition met)
+    if (this.canUseSkill(u) && cfg.skill) {
+      const sk = cfg.skill;
+      if (sk.category === 'support') {
+        if (sk.id === 'reflector_stance' || sk.id === 'disruptor_seal') {
+          return { action: 'support_skill' };
+        }
+        if (sk.id === 'arrow_recall') {
+          const nearbyAllies = allies.filter((a) => ctbHexDist(u, a) <= 2).length;
+          if (u.hp <= u.maxHp * 0.5 && nearbyAllies >= 2) {
+            return { action: 'support_skill' };
+          }
+        }
+      } else if (sk.category === 'attack') {
+        if (sk.id === 'spread_nova') {
+          const hits = allies.filter((a) => ctbHexDist(u, a) <= sk.radius);
+          if (hits.length >= 2) return { action: 'attack_skill', targetHex: { q: u.q, r: u.r } };
+        } else if (sk.id === 'railgun_meteor') {
+          let bestCell = null;
+          let bestCount = 0;
+          this.grid.forEach((cell) => {
+            if (ctbHexDist(u, cell) > sk.castRange) return;
+            const count = allies.filter((a) => ctbHexDist(cell, a) <= sk.splashRadius).length;
+            if (count >= 2 && count > bestCount) {
+              bestCount = count;
+              bestCell = { q: cell.q, r: cell.r };
+            }
+          });
+          if (bestCell) return { action: 'attack_skill', targetHex: bestCell };
+        } else if (sk.id === 'ironclad_drain') {
+          const adjAllies = allies.filter((a) => ctbHexDist(u, a) === 1);
+          if (adjAllies.length > 0 && (u.hp < u.maxHp * 0.85 || adjAllies.some((a) => a.hp >= 40))) {
+            adjAllies.sort((a, b) => b.hp - a.hp);
+            return { action: 'attack_skill', targetHex: { q: adjAllies[0].q, r: adjAllies[0].r } };
+          }
+        }
+      }
+    }
+
     const currentTargets = this.getValidAttackTargets(u);
 
     if (currentTargets.length > 0) {
@@ -1658,7 +2000,6 @@ class CtbTacticsEngine {
     const reachable = this.getReachableForActive();
     if (reachable.size === 0) return { action: 'wait' };
 
-    const allies = this.units.filter((a) => a.alive && a.team === 'ally');
     const coreThreat = allies.find((a) => ctbHexDist(a, enemyCore) <= 3);
 
     let bestMove = null;
@@ -1759,6 +2100,9 @@ class HexBastionGame {
     this.ctbBtnAttack = document.getElementById('ctb-btn-attack');
     this.ctbAtkLabel = document.getElementById('ctb-atk-label');
     this.ctbAtkWeight = document.getElementById('ctb-atk-weight');
+    this.ctbBtnSkill = document.getElementById('ctb-btn-skill');
+    this.ctbSkillLabel = document.getElementById('ctb-skill-label');
+    this.ctbSkillType = document.getElementById('ctb-skill-type');
     this.ctbBtnRotate = document.getElementById('ctb-btn-rotate');
     this.ctbBtnWait = document.getElementById('ctb-btn-wait');
     this.ctbBtnFinishMove = document.getElementById('ctb-btn-finish-move');
@@ -1767,6 +2111,7 @@ class HexBastionGame {
     this.ctbEngine = new CtbTacticsEngine('STANDARD_3V3');
     this.ctbMode = 'idle';
     this.ctbAttackZoneKeys = [];
+    this.ctbSkillZoneKeys = [];
     this.ctbAnimating = false;
     this.ctbPreviewCost = undefined;
     this.ctbPreviewHyperBoost = false;
@@ -2247,21 +2592,35 @@ class HexBastionGame {
       }
 
       if (this.inspectDesc) {
-        this.inspectDesc.textContent = uData.desc || '直進および挟みオセロ反転が可能な主力駒';
+        if (this.isCtbMode() && unit.ctbKind && CTB_UNIT_CONFIGS[unit.ctbKind]) {
+          const cfg = CTB_UNIT_CONFIGS[unit.ctbKind];
+          const skTxt = cfg.skill ? ` | ✨${cfg.skill.nameJa}(${unit.skillUsed ? '済' : '可'})` : '';
+          this.inspectDesc.textContent = `${cfg.desc}${skTxt}`;
+        } else {
+          this.inspectDesc.textContent = uData.desc || '直進および挟みオセロ反転が可能な主力駒';
+        }
       }
 
-      const dirNames = ['北 ⬆️ (敵方向)', '北東 ↗️', '南東 ↘️', '南 ⬇️ (自陣方向)', '南西 ↙️', '北西 ↖️'];
+      const dirNames = ['北 ⬆️', '北東 ↗️', '南東 ↘️', '南 ⬇️', '南西 ↙️', '北西 ↖️'];
       const dirStr = dirNames[unit.direction] || `${unit.direction * 60}°`;
 
-      if (this.inspectStatHp) this.inspectStatHp.textContent = `HP: ${unit.hp}/${unit.maxHp}${unit.shield ? ` (防壁+${unit.shield})` : ''}`;
-      if (this.inspectStatRange) this.inspectStatRange.textContent = `射程: ${unit.range}マス`;
-      if (this.inspectStatDir) this.inspectStatDir.textContent = `向き: ${dirStr}`;
+      if (this.inspectStatHp) this.inspectStatHp.textContent = `HP:${unit.hp}/${unit.maxHp}${unit.shield ? `(+${unit.shield})` : ''}`;
+      if (this.inspectStatRange) this.inspectStatRange.textContent = `射程:${unit.range}`;
+      if (this.inspectStatDir) this.inspectStatDir.textContent = `向き:${dirStr}`;
       if (this.inspectStatRecast) {
         if (this.isCtbMode() && this.ctbEngine) {
           const ctbU = this.ctbEngine.getUnit(unit.ctbId);
           const isAct = ctbU && this.ctbEngine.activeUnitId === ctbU.id;
-          this.inspectStatRecast.textContent = isAct ? '⏱️ 行動中' : (ctbU ? `⏱️ 次CT: +${Math.round(ctbU.ct)}` : '⏱️ CTB');
-          this.inspectStatRecast.style.color = isAct ? '#facc15' : '#38bdf8';
+          const tags = [];
+          if (ctbU) {
+            tags.push(isAct ? '行動中' : `CT+${Math.round(ctbU.ct)}`);
+            tags.push(ctbU.skillUsed ? 'スキル済' : 'スキル可');
+            if (ctbU.stanceActive) tags.push('🛡️反射');
+            if (ctbU.sealed) tags.push('🔇封印');
+            if (ctbU.reversedOnce) tags.push('🔄反転済');
+          }
+          this.inspectStatRecast.textContent = tags.length > 0 ? tags.join(' / ') : '⏱️ CTB';
+          this.inspectStatRecast.style.color = (ctbU && ctbU.sealed) ? '#f87171' : (isAct ? '#facc15' : '#38bdf8');
         } else if (unit.fireCooldown > 0) {
           this.inspectStatRecast.textContent = `⚔️ 攻撃CD: ${unit.fireCooldown.toFixed(1)}s`;
           this.inspectStatRecast.style.color = '#f59e0b';
@@ -2321,6 +2680,8 @@ class HexBastionGame {
       this.inspectStatRecast.style.color = '#94a3b8';
     }
   }
+
+
 
 
 
@@ -2970,6 +3331,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= Map Generation =================
   generateSymmetricalMap() {
     this.grid.clear();
@@ -3282,6 +3645,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= 3D HEX PILLARS GENERATION (TRUE ELEVATION) =================
   build3DGrid() {
     if (!this.scene || !window.THREE) return;
@@ -3516,9 +3881,18 @@ class HexBastionGame {
     ctx.textAlign = 'left';
     ctx.fillText(`HP ${curHp}/${maxHp}`, 200, 52);
 
-    // Subtitle: Fatigue or Role & Range
+    // Subtitle: Status badges (Sealed / Stance / Reversed / Skill Used) or Role & Range
     ctx.font = 'bold 13px "Meiryo", sans-serif';
-    if (unit.highGroundFatigueTimer > 0) {
+    const statusParts = [];
+    if (unit.sealed) statusParts.push('🔇封印');
+    if (unit.stanceActive) statusParts.push('🛡️反射');
+    if (unit.reversedOnce) statusParts.push('🔄反転済');
+    if (unit.skillUsed) statusParts.push('✨済');
+
+    if (statusParts.length > 0) {
+      ctx.fillStyle = unit.sealed ? '#f87171' : (unit.stanceActive ? '#c084fc' : '#fbbf24');
+      ctx.fillText(statusParts.join(' '), 78, 77);
+    } else if (unit.highGroundFatigueTimer > 0) {
       ctx.fillStyle = '#f59e0b';
       ctx.fillText(`⚠️ 疲労鈍足 (${unit.highGroundFatigueTimer.toFixed(0)}s)`, 78, 77);
     } else {
@@ -4356,6 +4730,7 @@ class HexBastionGame {
       const isActiveCell = (activeUnitKey === key && !!unitOnCell);
       const isInspectedCell = (this.selectedBoardUnitKey === key && !!unitOnCell && !isActiveCell);
       const isMoveTarget = this.validMoveHexes.includes(key);
+      const isSkillTarget = (this.isCtbMode() && this.ctbSkillZoneKeys && this.ctbSkillZoneKeys.includes(key));
       const isAttackTarget = (this.isCtbMode() && this.ctbAttackZoneKeys && this.ctbAttackZoneKeys.includes(key));
       const isBoostPad = (mesh.userData.gimmick === 'BOOST_PAD');
       const isDeployTarget = (this.selectedDeckIndex !== null && mesh.userData.terrain !== TERRAIN.OBSTACLE && (this.isFlipped ? mesh.userData.r < 0 : mesh.userData.r > 0));
@@ -4365,7 +4740,12 @@ class HexBastionGame {
       let targetIntensity = 0.4;
       let targetEdgeColor = mesh.userData.defaultEdgeColor || 0x1e3a8a;
 
-      if (isAttackTarget) {
+      if (isSkillTarget) {
+        targetLift = isHover ? 0.25 : (0.14 + Math.sin(time * 7.0) * 0.05);
+        targetEmissive = isHover ? 0xc084fc : 0x9333ea;
+        targetIntensity = isHover ? 1.1 : 0.82;
+        targetEdgeColor = isHover ? selCfg.inspectedEdge : 0xe879f9;
+      } else if (isAttackTarget) {
         targetLift = isHover ? 0.24 : (0.14 + Math.sin(time * 7.0) * 0.06);
         targetEmissive = isHover ? 0xf87171 : 0xef4444;
         targetIntensity = isHover ? 1.1 : 0.82;
@@ -4475,6 +4855,8 @@ class HexBastionGame {
       }
     }
   }
+
+
 
 
 
@@ -5227,6 +5609,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= AI =================
   updateAI(dt) {
     if (this.isGameOver || this.isPvP) return;
@@ -5299,6 +5683,8 @@ class HexBastionGame {
 
     // Policy B: No mid-battle deployment. Players fight purely with fielded units.
   }
+
+
 
 
 
@@ -5677,6 +6063,8 @@ class HexBastionGame {
 
 
 
+
+
   // ================= Rendering Loop =================
   render(currentTime) {
     const dt = (currentTime - this.lastTime) / 1000 || 0;
@@ -5748,8 +6136,8 @@ class HexBastionGame {
         this.updateDeckCooldowns();
       }
 
-      // Realtime recast pill countdown in inspector
-      if (this.selectedBoardUnitKey && this.units.has(this.selectedBoardUnitKey) && this.inspectStatRecast) {
+      // Realtime recast pill countdown in inspector (disabled in CTB mode so skill/CT tags stay visible)
+      if (!this.isCtbMode() && this.selectedBoardUnitKey && this.units.has(this.selectedBoardUnitKey) && this.inspectStatRecast) {
         const u = this.units.get(this.selectedBoardUnitKey);
         if (u.fireCooldown > 0) {
           this.inspectStatRecast.textContent = `⚔️ 攻撃CD: ${u.fireCooldown.toFixed(1)}s`;
@@ -5835,6 +6223,21 @@ class HexBastionGame {
         this.ctx.textAlign = 'center';
         this.ctx.textBaseline = 'middle';
         this.ctx.fillText('👣', pos.x, pos.y);
+        this.ctx.restore();
+      });
+    }
+
+    if (this.isCtbMode() && this.ctbSkillZoneKeys && this.ctbSkillZoneKeys.length > 0) {
+      this.ctbSkillZoneKeys.forEach(key => {
+        const cell = this.grid.get(key);
+        if (!cell) return;
+        const pos = this.getHexScreenPos(cell.q, cell.r);
+
+        this.ctx.save();
+        this.ctx.font = '12px sans-serif';
+        this.ctx.textAlign = 'center';
+        this.ctx.textBaseline = 'middle';
+        this.ctx.fillText('✨', pos.x, pos.y);
         this.ctx.restore();
       });
     }
@@ -6102,6 +6505,8 @@ class HexBastionGame {
       this.combatBannerEl.classList.add('hidden');
     }, 1300);
   }
+
+
 
 
 
@@ -6514,6 +6919,27 @@ class HexBastionGame {
       });
       this.ctbBtnAttack.addEventListener('mouseleave', () => this.ctbSetPreview(undefined, false));
     }
+    if (this.ctbBtnSkill) {
+      this.ctbBtnSkill.addEventListener('click', () => this.ctbSelectMode('skill'));
+      this.ctbBtnSkill.addEventListener('mouseenter', (e) => {
+        const u = this.ctbEngine.getActiveUnit();
+        if (u) {
+          const cfg = CTB_UNIT_CONFIGS[u.kind];
+          if (cfg && cfg.skill) {
+            const catLabel = cfg.skill.category === 'support' ? '支援(行動消費なし)' : '攻撃(通常攻撃置換え)';
+            this.showTooltip(e, `${cfg.skill.icon} ${cfg.skill.nameJa}`, catLabel, cfg.skill.descJa);
+            if (cfg.skill.category === 'attack') {
+              const base = u.overdriveActive ? CTB_ACTION_COSTS.overdrive_attack : cfg.attackCost;
+              this.ctbSetPreview(base + (this.ctbEngine.hasMovedThisTurn ? CTB_ACTION_COSTS.move : 0), false);
+            }
+          }
+        }
+      });
+      this.ctbBtnSkill.addEventListener('mouseleave', () => {
+        this.hideTooltip();
+        this.ctbSetPreview(undefined, false);
+      });
+    }
     if (this.ctbBtnRotate) {
       this.ctbBtnRotate.addEventListener('click', () => this.ctbSelectMode('rotate'));
       this.ctbBtnRotate.addEventListener('mouseenter', () => this.ctbSetPreview(CTB_ACTION_COSTS.rotate, false));
@@ -6714,6 +7140,8 @@ class HexBastionGame {
     if (isCtb) {
       this.ctbMode = 'idle';
       this.ctbAttackZoneKeys = [];
+      this.ctbSkillZoneKeys = [];
+      this._pendingFlipKeys = new Set();
       this.ctbAnimating = false;
       this.ctbPreviewCost = undefined;
       this.ctbPreviewHyperBoost = false;
@@ -6783,6 +7211,11 @@ class HexBastionGame {
         moveCooldownMax: 1,
         isHighGround: isHg,
         antiHack: isHg,
+        skillUsed: !!u.skillUsed,
+        stanceActive: !!u.stanceActive,
+        sealed: !!u.sealed,
+        reversedOnce: !!u.reversedOnce,
+        flipAnim: (this._pendingFlipKeys && this._pendingFlipKeys.has(key)) ? { progress: 0.0, duration: 0.65 } : null,
         isMoving: false,
         renderPos: { x: pos.x, y: pos.y },
         targetPos: { x: pos.x, y: pos.y },
@@ -6790,8 +7223,14 @@ class HexBastionGame {
       };
       this.units.set(key, unitObj);
       const group = this.unit3DMeshes.get(key);
-      if (group) this.refreshBillboardBadge(group, unitObj);
+      if (group) {
+        if (group.userData.isPlayer !== (owner === this.myTeam)) {
+          this.updateUnitMeshColor(group, owner);
+        }
+        this.refreshBillboardBadge(group, unitObj);
+      }
     });
+    if (this._pendingFlipKeys) this._pendingFlipKeys.clear();
 
     const activeU = this.ctbEngine.getActiveUnit();
     if (activeU && activeU.alive) {
@@ -6863,7 +7302,8 @@ class HexBastionGame {
         (card.id === 'overdrive' && activeU.overdriveActive)
       );
       if (armed) btn.classList.add('armed');
-      btn.disabled = card.used || !isAllyTurn || (card.id === 'overdrive' && activeU && this.ctbEngine.getValidAttackTargets(activeU).length === 0);
+      const isSealed = !!(activeU && activeU.sealed);
+      btn.disabled = card.used || !isAllyTurn || isSealed || (card.id === 'overdrive' && activeU && !this.ctbEngine.getValidAttackTargets(activeU).length && !(CTB_UNIT_CONFIGS[activeU.kind].skill?.category === 'attack' && this.ctbEngine.canUseSkill(activeU)));
 
       btn.innerHTML = `
         <span>${card.icon} <b>${card.nameJa}</b></span>
@@ -6906,6 +7346,16 @@ class HexBastionGame {
       const cfg = CTB_UNIT_CONFIGS[activeU.kind];
       if (this.ctbAtkLabel) this.ctbAtkLabel.textContent = cfg.attackLabelJa;
       if (this.ctbAtkWeight) this.ctbAtkWeight.textContent = activeU.overdriveActive ? '超重' : cfg.attackWeightLabel;
+      if (this.ctbBtnSkill && cfg.skill) {
+        if (this.ctbSkillLabel) this.ctbSkillLabel.textContent = `${cfg.skill.icon}${cfg.skill.nameJa}`;
+        if (this.ctbSkillType) {
+          if (activeU.sealed) this.ctbSkillType.textContent = '🔇封印';
+          else if (activeU.skillUsed) this.ctbSkillType.textContent = '済';
+          else this.ctbSkillType.textContent = cfg.skill.category === 'support' ? '支援' : '攻撃';
+        }
+        this.ctbBtnSkill.disabled = !isAllyTurn || !this.ctbEngine.canUseSkill(activeU);
+        this.ctbBtnSkill.classList.toggle('active', this.ctbMode === 'skill');
+      }
     }
 
     if (this.ctbBtnMove) {
@@ -6960,12 +7410,32 @@ class HexBastionGame {
     if (!activeU || activeU.team !== this.getMyCtbTeam() || this.ctbAnimating || this.isGameOver) return;
     sounds.init();
 
+    if (mode === 'skill') {
+      if (!this.ctbEngine.canUseSkill(activeU)) return;
+      const cfg = CTB_UNIT_CONFIGS[activeU.kind];
+      if (cfg && cfg.skill && cfg.skill.category === 'support') {
+        const skRes = this.ctbEngine.executeSkill(null);
+        if (skRes.ok) {
+          if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'skill' });
+          this.ctbMode = 'idle';
+          this.validMoveHexes = [];
+          this.ctbAttackZoneKeys = [];
+          this.ctbSkillZoneKeys = [];
+          this.ctbPlaySkillFX(activeU, skRes);
+          this.ctbSyncUnitsFromEngine();
+          this.ctbUpdateHud();
+        }
+        return;
+      }
+    }
+
     if (this.ctbMode === mode && mode !== 'idle') {
       mode = 'idle';
     }
     this.ctbMode = mode;
     this.validMoveHexes = [];
     this.ctbAttackZoneKeys = [];
+    this.ctbSkillZoneKeys = [];
 
     if (mode === 'move' && !this.ctbEngine.hasMovedThisTurn) {
       const reach = this.ctbEngine.getReachableForActive();
@@ -6973,6 +7443,9 @@ class HexBastionGame {
     } else if (mode === 'attack') {
       const zone = this.ctbEngine.getAttackZoneForUnit(activeU);
       zone.forEach(h => this.ctbAttackZoneKeys.push(`${h.q},${h.r}`));
+    } else if (mode === 'skill') {
+      const targets = this.ctbEngine.getValidSkillTargets(activeU);
+      targets.forEach(h => this.ctbSkillZoneKeys.push(`${h.q},${h.r}`));
     }
     sounds.playStep();
     this.ctbUpdateHud();
@@ -7029,6 +7502,24 @@ class HexBastionGame {
       return;
     }
 
+    if (this.ctbMode === 'skill' && this.ctbSkillZoneKeys.includes(hexKey)) {
+      const skRes = this.ctbEngine.executeSkill({ q, r });
+      if (skRes.ok) {
+        if (this.isPvP) this.sendP2P({ type: 'CTB_ACTION', action: 'skill', q, r });
+        this.ctbMode = 'idle';
+        this.validMoveHexes = [];
+        this.ctbAttackZoneKeys = [];
+        this.ctbSkillZoneKeys = [];
+        this.ctbPlaySkillFX(activeU, skRes);
+        this.ctbSyncUnitsFromEngine();
+        this.ctbUpdateHud();
+        if (!this.ctbCheckWinner()) {
+          this.ctbRunEnemyTurnIfNeeded();
+        }
+      }
+      return;
+    }
+
     if (this.ctbMode === 'attack' && this.ctbAttackZoneKeys.includes(hexKey)) {
       const atkRes = this.ctbEngine.executeAttack({ q, r });
       if (atkRes) {
@@ -7060,6 +7551,7 @@ class HexBastionGame {
       this.ctbMode = 'idle';
       this.validMoveHexes = [];
       this.ctbAttackZoneKeys = [];
+      this.ctbSkillZoneKeys = [];
       this.ctbSyncUnitsFromEngine();
       this.ctbUpdateHud();
       if (!this.ctbCheckWinner()) this.ctbRunEnemyTurnIfNeeded();
@@ -7122,6 +7614,7 @@ class HexBastionGame {
       this.ctbMode = 'idle';
       this.validMoveHexes = [];
       this.ctbAttackZoneKeys = [];
+      this.ctbSkillZoneKeys = [];
       this.ctbSyncUnitsFromEngine();
       this.ctbUpdateHud();
       if (!this.ctbCheckWinner()) this.ctbRunEnemyTurnIfNeeded();
@@ -7166,6 +7659,10 @@ class HexBastionGame {
         sounds.playBuff();
         if (data.cardId === 'hyper_boost') this.triggerBanner('相手が HYPER BOOST!');
       }
+    } else if (data.action === 'skill') {
+      const targetHex = (data.q !== undefined && data.r !== undefined) ? { q: data.q, r: data.r } : null;
+      const skRes = this.ctbEngine.executeSkill(targetHex);
+      if (skRes.ok) this.ctbPlaySkillFX(activeU, skRes);
     }
 
     this.ctbSyncUnitsFromEngine();
@@ -7179,13 +7676,59 @@ class HexBastionGame {
     const wTo = this.hexToWorld3D(atkRes.beamEndQ, atkRes.beamEndR);
     const myCtbTeam = this.getMyCtbTeam();
     this.createLaser3D(wFrom, wTo, attacker.team === myCtbTeam ? this.myTeam : this.enemyTeam);
-    atkRes.hits.forEach(h => {
+    this._ctbApplyHitFX(attacker, atkRes.hits);
+  }
+
+  ctbPlaySkillFX(caster, skRes) {
+    const pos = this.getHexScreenPos(caster.q, caster.r);
+    if (skRes.category === 'support') {
+      sounds.playBuff();
+      if (skRes.skillId === 'arrow_recall') {
+        this.showFloatingText('↩️ 帰還!', pos, '#38bdf8');
+      } else if (skRes.skillId === 'reflector_stance') {
+        this.showFloatingText('🪞 反射姿勢!', pos, '#e2e8f0');
+      } else if (skRes.skillId === 'disruptor_seal' && skRes.sealedTarget) {
+        const tPos = this.getHexScreenPos(skRes.sealedTarget.q, skRes.sealedTarget.r);
+        this.showFloatingText('🔇 封印!', tPos, '#c084fc');
+      }
+      return;
+    }
+
+    sounds.playLaser();
+    if (skRes.targetHex) {
+      const wFrom = this.hexToWorld3D(caster.q, caster.r);
+      const wTo = this.hexToWorld3D(skRes.targetHex.q, skRes.targetHex.r);
+      const myCtbTeam = this.getMyCtbTeam();
+      this.createLaser3D(wFrom, wTo, caster.team === myCtbTeam ? this.myTeam : this.enemyTeam);
+    }
+    if (skRes.healAmount > 0) {
+      this.showFloatingText(`+${skRes.healAmount} HP`, pos, '#34d399');
+    }
+    this._ctbApplyHitFX(caster, skRes.hits || []);
+  }
+
+  _ctbApplyHitFX(attacker, hits) {
+    let anyReversed = false;
+    hits.forEach(h => {
       const pos = this.getHexScreenPos(h.q, h.r);
       this.createHitSparks(pos, h.targetType === 'core' ? '#fbbf24' : '#ef4444');
       const guardTxt = h.guarded ? ' (守護軽減!)' : (h.highGroundBonus ? ' (高台!)' : '');
-      const delayTxt = h.ctDelayed ? ` (CT+${h.ctDelayed})` : '';
-      this.showFloatingText(`-${h.damage}${guardTxt}${delayTxt}`, pos, '#ef4444');
+      this.showFloatingText(`-${h.damage}${guardTxt}`, pos, '#ef4444');
+      if (h.reversed) {
+        anyReversed = true;
+        if (!this._pendingFlipKeys) this._pendingFlipKeys = new Set();
+        this._pendingFlipKeys.add(`${h.q},${h.r}`);
+        this.showFloatingText('🔄 挟み込み反転!!', { x: pos.x, y: pos.y - 22 }, '#facc15');
+      }
+      if (h.reflectedRotateDir !== null && h.reflectedRotateDir !== undefined) {
+        const aPos = this.getHexScreenPos(attacker.q, attacker.r);
+        this.showFloatingText('🪞 反射回転60°!', { x: aPos.x, y: aPos.y - 22 }, '#38bdf8');
+      }
     });
+    if (anyReversed) {
+      sounds.playBuff();
+      this.triggerBanner('🔄 REVERSAL!');
+    }
   }
 
   ctbRunEnemyTurnIfNeeded() {
@@ -7201,8 +7744,20 @@ class HexBastionGame {
         this.ctbAnimating = false;
         return;
       }
-      const decision = this.ctbEngine.decideEnemyAction();
-      if (decision.action === 'attack' && decision.targetHex) {
+      let decision = this.ctbEngine.decideEnemyAction();
+      if (decision.action === 'support_skill') {
+        const skRes = this.ctbEngine.executeSkill(null);
+        if (skRes.ok) {
+          this.ctbPlaySkillFX(activeU, skRes);
+          this.ctbSyncUnitsFromEngine();
+        }
+        decision = this.ctbEngine.decideEnemyAction();
+      }
+
+      if (decision.action === 'attack_skill' && decision.targetHex) {
+        const skRes = this.ctbEngine.executeSkill(decision.targetHex);
+        if (skRes.ok) this.ctbPlaySkillFX(activeU, skRes);
+      } else if (decision.action === 'attack' && decision.targetHex) {
         const atkRes = this.ctbEngine.executeAttack(decision.targetHex);
         if (atkRes) this.ctbPlayAttackFX(activeU, atkRes);
       } else if (decision.action === 'rotate' && decision.newDir !== undefined) {
@@ -7245,6 +7800,8 @@ class HexBastionGame {
 window.addEventListener('DOMContentLoaded', () => {
   new HexBastionGame();
 });
+
+
 
 
 

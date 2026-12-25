@@ -58,6 +58,13 @@ export const CTB_UNIT_CONFIGS = {
     arcMode: 'CONE', // Forward 120° cone
     coreGuard: false,
     frontArmor: 0,
+    skill: {
+      id: 'arrow_recall',
+      nameJa: '帰還',
+      icon: '↩️',
+      category: 'support',
+      descJa: '自軍コア正面マス（塞がっていれば最寄りのコア隣接空きマス）へ戻り敵コア方向を向く。行動回数を消費せずそのまま通常行動可。'
+    },
     desc: '高機動・高速ターン。移動範囲2・射程3（前方扇状）。先陣を切って高台や加速パネルを確保する。'
   },
   railgun: {
@@ -78,6 +85,16 @@ export const CTB_UNIT_CONFIGS = {
     arcMode: 'LINE', // Straight piercing line
     coreGuard: false,
     frontArmor: 0,
+    skill: {
+      id: 'railgun_meteor',
+      nameJa: 'メテオ',
+      icon: '☄️',
+      category: 'attack',
+      castRange: 5,
+      splashRadius: 1,
+      damage: 12,
+      descJa: '5マス以内の着弾点とその周囲1マスにいる敵駒全員へ12ダメージ（空マス可、障害物・高台・向き無視、コア無効）。'
+    },
     desc: '防壁・敵駒を貫通する直線4マス砲。重い行動だが、高台に乗れば射程5・火力1.3倍の必殺砲台。'
   },
   ironclad: {
@@ -98,6 +115,17 @@ export const CTB_UNIT_CONFIGS = {
     arcMode: 'CONE',
     coreGuard: true, // Adjacent to own Core reduces Core damage by 35%
     frontArmor: 0.25, // 25% damage reduction when hit from the front
+    skill: {
+      id: 'ironclad_drain',
+      nameJa: 'ドレイン',
+      icon: '🩸',
+      category: 'attack',
+      range: 1,
+      ratio: 0.30,
+      maxDamage: 20,
+      healRatio: 0.5,
+      descJa: '隣接敵駒1体へ現存HPの30%（上限20・切捨）ダメージを与え、与ダメの半分（切捨）を回復する。'
+    },
     desc: '高耐久の盾役。正面被ダメ25%軽減＆自軍コア隣接時にコア被ダメ35%軽減（守護）を発動。'
   },
   spread: {
@@ -119,6 +147,15 @@ export const CTB_UNIT_CONFIGS = {
     arcMode: 'CONE',
     coreGuard: false,
     frontArmor: 0,
+    skill: {
+      id: 'spread_nova',
+      nameJa: '円範囲',
+      icon: '💥',
+      category: 'attack',
+      radius: 2,
+      damage: 8,
+      descJa: '周囲2マス以内の敵駒全員へ8ダメージ（向き・障害物・高台無視、コア・味方無効）。'
+    },
     desc: '近〜中距離の扇状制圧砲。射程2の前方扇状にいる敵をまとめて同時攻撃する。'
   },
   reflector: {
@@ -139,6 +176,13 @@ export const CTB_UNIT_CONFIGS = {
     arcMode: 'CONE',
     coreGuard: false,
     frontArmor: 0.35, // 35% front prism armor
+    skill: {
+      id: 'reflector_stance',
+      nameJa: '反射姿勢',
+      icon: '🪞',
+      category: 'support',
+      descJa: '次の自分の番まで射程2以上の攻撃を受けたとき、攻撃者の向きを60度（離れる側）へずらす。'
+    },
     desc: 'プリズム装甲の遊撃盾。正面からの被ダメを35%軽減しつつ素早く前線を支える。'
   },
   disruptor: {
@@ -156,11 +200,17 @@ export const CTB_UNIT_CONFIGS = {
     attackLabelJa: '遅延波',
     attackWeightLabel: '中',
     piercing: false,
-    ctDelayOnHit: 25, // Delays victim's next CTB turn by +25
     arcMode: 'CONE',
     coreGuard: false,
     frontArmor: 0,
-    desc: '妨害パルス砲。攻撃を当てた敵の次回行動CTを+25遅延させ、行動順を崩す。'
+    skill: {
+      id: 'disruptor_seal',
+      nameJa: '封印',
+      icon: '🔇',
+      category: 'support',
+      descJa: '次に番が来る敵駒1体の次の番でのカードとスキル使用を封じる。'
+    },
+    desc: '中距離パルス砲。スキル「封印」で次に動く敵のカードとスキルを封じる。'
   }
 };
 

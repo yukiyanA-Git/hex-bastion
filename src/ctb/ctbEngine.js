@@ -103,7 +103,11 @@ export class CtbTacticsEngine {
         alive: true,
         speedBuffTurns: 0,
         quickStepActive: false,
-        overdriveActive: false
+        overdriveActive: false,
+        skillUsed: false,
+        stanceActive: false,
+        sealed: false,
+        reversedOnce: false
       };
     };
 
@@ -199,6 +203,7 @@ export class CtbTacticsEngine {
     }
     this.activeUnitId = next.id;
     this.hasMovedThisTurn = false;
+    next.stanceActive = false; // Reflector stance lasts until its next turn begins
     return next;
   }
 
@@ -374,6 +379,7 @@ export class CtbTacticsEngine {
     if (u.speedBuffTurns > 0) u.speedBuffTurns -= 1;
     u.quickStepActive = false;
     u.overdriveActive = false;
+    u.sealed = false; // Seal expires at the end of the sealed unit's turn
     this.hasMovedThisTurn = false;
     this.turnCount += 1;
 
@@ -475,6 +481,91 @@ export class CtbTacticsEngine {
     return { ok: true, unit: u };
   }
 
+  checkPinchCondition(victim, attackerTeam) {
+    for (let d = 0; d < 3; d++) {
+      const d1 = HEX_DIRECTIONS[d];
+      const d2 = HEX_DIRECTIONS[d + 3];
+      const u1 = this.units.find((u) => u.alive && u.team === attackerTeam && u.q === victim.q + d1.q && u.r === victim.r + d1.r);
+      const u2 = this.units.find((u) => u.alive && u.team === attackerTeam && u.q === victim.q + d2.q && u.r === victim.r + d2.r);
+      if (u1 && u2) return true;
+    }
+    return false;
+  }
+
+  computeReflectAwayDir(attacker, reflector) {
+    const wf = this.hexToWorldFn(reflector.q, reflector.r);
+    const wa = this.hexToWorldFn(attacker.q, attacker.r);
+    const ax = wa.x - wf.x;
+    const az = wa.z - wf.z;
+    const aLen = Math.hypot(ax, az) || 1;
+    const nx = ax / aLen;
+    const nz = az / aLen;
+
+    const cwDir = (attacker.dir + 1) % 6;
+    const ccwDir = (attacker.dir + 5) % 6;
+    const dotFor = (dir) => {
+      const dv = HEX_DIRECTIONS[dir];
+      const dw = this.hexToWorldFn(dv.q, dv.r);
+      const dLen = Math.hypot(dw.x, dw.z) || 1;
+      return nx * (dw.x / dLen) + nz * (dw.z / dLen);
+    };
+    const cwDot = dotFor(cwDir);
+    const ccwDot = dotFor(ccwDir);
+    // Prefer direction pointing furthest away from Reflector; ties go clockwise
+    return (ccwDot > cwDot + 1e-6) ? ccwDir : cwDir;
+  }
+
+  applyDamageToCtbUnit(victim, dmg, attacker, options = {}) {
+    let killed = false;
+    let reversed = false;
+    let reflectedRotateDir = null;
+
+    if (dmg > 0) {
+      victim.hp = Math.max(0, victim.hp - dmg);
+      if (attacker && attacker.team === 'ally') this.totalDamageDealt += dmg;
+
+      if (victim.hp <= 0) {
+        if (!victim.reversedOnce && attacker && this.checkPinchCondition(victim, attacker.team)) {
+          const oldTeam = victim.team;
+          victim.team = attacker.team;
+          victim.reversedOnce = true;
+          victim.hp = Math.max(1, Math.ceil(victim.maxHp * 0.3));
+          victim.dir = ctbClosestDir(victim, this.cores[oldTeam], this.hexToWorldFn);
+          const vCfg = CTB_UNIT_CONFIGS[victim.kind];
+          victim.ct = this.computeWaitTicks(victim, vCfg.attackCost);
+          victim.stanceActive = false;
+          victim.sealed = false;
+          // skillUsed is preserved across reversal
+          reversed = true;
+        } else {
+          victim.alive = false;
+          killed = true;
+        }
+      }
+    }
+
+    if (victim.alive && !reversed && victim.stanceActive && attacker && attacker.alive && !options.ignoreReflect) {
+      if (ctbHexDist(attacker, victim) >= 2) {
+        const newDir = this.computeReflectAwayDir(attacker, victim);
+        attacker.dir = newDir;
+        reflectedRotateDir = newDir;
+      }
+    }
+
+    return {
+      targetType: 'unit',
+      targetId: victim.id,
+      q: victim.q,
+      r: victim.r,
+      damage: dmg,
+      killed,
+      reversed,
+      newTeam: victim.team,
+      newDir: victim.dir,
+      reflectedRotateDir
+    };
+  }
+
   executeAttack(targetHex) {
     const u = this.getActiveUnit();
     if (!u || this.winner) return null;
@@ -532,24 +623,9 @@ export class CtbTacticsEngine {
             unitDmg = Math.max(1, Math.round(unitDmg * (1 - vCfg.frontArmor)));
           }
         }
-        victim.hp = Math.max(0, victim.hp - unitDmg);
-        if (u.team === 'ally') this.totalDamageDealt += unitDmg;
-        const killed = victim.hp <= 0;
-        if (killed) victim.alive = false;
-        const ctDelayed = (!killed && cfg.ctDelayOnHit) ? cfg.ctDelayOnHit : 0;
-        if (ctDelayed > 0) {
-          victim.ct += ctDelayed;
-        }
-        hits.push({
-          targetType: 'unit',
-          targetId: victim.id,
-          q: h.q,
-          r: h.r,
-          damage: unitDmg,
-          killed,
-          highGroundBonus: hg,
-          ctDelayed
-        });
+        const res = this.applyDamageToCtbUnit(victim, unitDmg, u);
+        res.highGroundBonus = hg;
+        hits.push(res);
       }
     }
 
@@ -591,9 +667,181 @@ export class CtbTacticsEngine {
     return null;
   }
 
+  findRecallDestination(u) {
+    const allyCore = this.cores[u.team];
+    const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
+    const enemyCore = this.cores[enemyTeam];
+    const frontDir = ctbClosestDir(allyCore, enemyCore, this.hexToWorldFn);
+    const frontVec = HEX_DIRECTIONS[frontDir];
+    const frontHex = { q: allyCore.q + frontVec.q, r: allyCore.r + frontVec.r };
+
+    const isFree = (q, r) => {
+      const cell = this.grid.get(`${q},${r}`);
+      if (!cell || cell.terrain === TERRAIN.OBSTACLE) return false;
+      if (q === this.cores.ally.q && r === this.cores.ally.r) return false;
+      if (q === this.cores.enemy.q && r === this.cores.enemy.r) return false;
+      return !this.units.some((other) => other.alive && other.id !== u.id && other.q === q && other.r === r);
+    };
+
+    if (isFree(frontHex.q, frontHex.r)) return frontHex;
+
+    // Fallback: closest free hex adjacent to own core relative to frontHex
+    let best = null;
+    let bestDist = Infinity;
+    for (const d of HEX_DIRECTIONS) {
+      const q = allyCore.q + d.q;
+      const r = allyCore.r + d.r;
+      if (!isFree(q, r)) continue;
+      const dist = ctbHexDist({ q, r }, frontHex);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = { q, r };
+      }
+    }
+    return best;
+  }
+
+  canUseSkill(u) {
+    if (!u || !u.alive || u.skillUsed || u.sealed || this.winner) return false;
+    const cfg = CTB_UNIT_CONFIGS[u.kind];
+    if (!cfg || !cfg.skill) return false;
+    if (cfg.skill.category === 'support') {
+      if (this.hasMovedThisTurn) return false;
+      if (cfg.skill.id === 'arrow_recall') return !!this.findRecallDestination(u);
+      if (cfg.skill.id === 'disruptor_seal') {
+        const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
+        return this.units.some((e) => e.alive && e.team === enemyTeam);
+      }
+      return true;
+    }
+    return this.getValidSkillTargets(u).length > 0;
+  }
+
+  getValidSkillTargets(u) {
+    const cfg = CTB_UNIT_CONFIGS[u.kind];
+    if (!cfg || !cfg.skill) return [];
+    const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
+    const enemies = this.units.filter((e) => e.alive && e.team === enemyTeam);
+
+    if (cfg.skill.id === 'spread_nova') {
+      // Returns all enemy hexes within radius 2 (if >= 1, skill can fire)
+      return enemies.filter((e) => ctbHexDist(u, e) <= cfg.skill.radius).map((e) => ({ q: e.q, r: e.r }));
+    }
+    if (cfg.skill.id === 'railgun_meteor') {
+      // Any hex (including empty) within castRange 5
+      const targets = [];
+      this.grid.forEach((cell) => {
+        if (ctbHexDist(u, cell) <= cfg.skill.castRange) {
+          targets.push({ q: cell.q, r: cell.r });
+        }
+      });
+      return targets;
+    }
+    if (cfg.skill.id === 'ironclad_drain') {
+      return enemies.filter((e) => ctbHexDist(u, e) === 1).map((e) => ({ q: e.q, r: e.r }));
+    }
+    return [];
+  }
+
+  executeSkill(targetHex = null) {
+    const u = this.getActiveUnit();
+    if (!this.canUseSkill(u)) return { ok: false };
+    const cfg = CTB_UNIT_CONFIGS[u.kind];
+    const sk = cfg.skill;
+    const enemyTeam = u.team === 'ally' ? 'enemy' : 'ally';
+
+    // Support skills (do NOT consume turn action)
+    if (sk.category === 'support') {
+      if (sk.id === 'arrow_recall') {
+        const dest = this.findRecallDestination(u);
+        if (!dest) return { ok: false };
+        u.q = dest.q;
+        u.r = dest.r;
+        u.key = `${dest.q},${dest.r}`;
+        u.dir = ctbClosestDir(u, this.cores[enemyTeam], this.hexToWorldFn);
+        u.skillUsed = true;
+        return { ok: true, category: 'support', skillId: sk.id, unit: u, dest };
+      }
+      if (sk.id === 'reflector_stance') {
+        u.stanceActive = true;
+        u.skillUsed = true;
+        return { ok: true, category: 'support', skillId: sk.id, unit: u };
+      }
+      if (sk.id === 'disruptor_seal') {
+        const enemies = this.units
+          .filter((e) => e.alive && e.team === enemyTeam)
+          .sort((a, b) => a.ct - b.ct);
+        if (enemies.length === 0) return { ok: false };
+        const target = enemies[0];
+        target.sealed = true;
+        u.skillUsed = true;
+        return { ok: true, category: 'support', skillId: sk.id, unit: u, sealedTarget: target };
+      }
+      return { ok: false };
+    }
+
+    // Attack skills (replace normal attack; can be used after move; stack with Overdrive)
+    const mult = u.overdriveActive ? 1.4 : 1.0;
+    const hits = [];
+    let healAmount = 0;
+
+    if (sk.id === 'spread_nova') {
+      const victims = this.units.filter((e) => e.alive && e.team === enemyTeam && ctbHexDist(u, e) <= sk.radius);
+      if (victims.length === 0) return { ok: false };
+      const dmg = Math.round(sk.damage * mult);
+      for (const v of victims) {
+        hits.push(this.applyDamageToCtbUnit(v, dmg, u));
+      }
+    } else if (sk.id === 'railgun_meteor') {
+      if (!targetHex || ctbHexDist(u, targetHex) > sk.castRange) return { ok: false };
+      const victims = this.units.filter((e) => e.alive && e.team === enemyTeam && ctbHexDist(targetHex, e) <= sk.splashRadius);
+      const dmg = Math.round(sk.damage * mult);
+      for (const v of victims) {
+        hits.push(this.applyDamageToCtbUnit(v, dmg, u));
+      }
+    } else if (sk.id === 'ironclad_drain') {
+      if (!targetHex || ctbHexDist(u, targetHex) !== 1) return { ok: false };
+      const victim = this.units.find((e) => e.alive && e.team === enemyTeam && e.q === targetHex.q && e.r === targetHex.r);
+      if (!victim) return { ok: false };
+      const baseDrain = Math.min(sk.maxDamage, Math.floor(victim.hp * sk.ratio));
+      const dmg = Math.round(baseDrain * mult);
+      hits.push(this.applyDamageToCtbUnit(victim, dmg, u, { ignoreReflect: true }));
+      healAmount = Math.floor(dmg * sk.healRatio);
+      if (healAmount > 0 && u.alive) {
+        u.hp = Math.min(u.maxHp, u.hp + healAmount);
+      }
+    } else {
+      return { ok: false };
+    }
+
+    u.skillUsed = true;
+    if (u.overdriveActive) {
+      const odCard = this.getCardsForTeam(u.team).find((c) => c.id === 'overdrive' && !c.used);
+      if (odCard) odCard.used = true;
+    }
+
+    let cost = u.overdriveActive ? CTB_ACTION_COSTS.overdrive_attack : cfg.attackCost;
+    if (this.hasMovedThisTurn) {
+      cost += CTB_ACTION_COSTS.move;
+    }
+    const boost = !!u._boostTriggeredThisTurn;
+    u._boostTriggeredThisTurn = false;
+    this.finishUnitTurn(u, cost, boost);
+
+    return {
+      ok: true,
+      category: 'attack',
+      skillId: sk.id,
+      unit: u,
+      targetHex: targetHex || { q: u.q, r: u.r },
+      hits,
+      healAmount
+    };
+  }
+
   useCard(cardId, team = 'ally') {
     const u = this.getActiveUnit();
-    if (!u || u.team !== team || this.winner) return { ok: false };
+    if (!u || u.team !== team || u.sealed || this.winner) return { ok: false };
     const card = this.getCardsForTeam(team).find((c) => c.id === cardId && !c.used);
     if (!card) return { ok: false };
 
@@ -621,7 +869,10 @@ export class CtbTacticsEngine {
     }
 
     if (cardId === 'overdrive') {
-      if (this.getValidAttackTargets(u).length === 0) return { ok: false };
+      const hasAttack = this.getValidAttackTargets(u).length > 0;
+      const cfg = CTB_UNIT_CONFIGS[u.kind];
+      const hasAtkSkill = cfg.skill && cfg.skill.category === 'attack' && this.canUseSkill(u);
+      if (!hasAttack && !hasAtkSkill) return { ok: false };
       u.quickStepActive = false;
       u.overdriveActive = true;
       return { ok: true, card, caster: u };
@@ -644,6 +895,47 @@ export class CtbTacticsEngine {
     const cfg = CTB_UNIT_CONFIGS[u.kind];
     const allyCore = this.cores.ally;
     const enemyCore = this.cores.enemy;
+    const allies = this.units.filter((a) => a.alive && a.team === 'ally');
+
+    // 0. CPU Skill Check (Support skills before moving/acting, Attack skills when condition met)
+    if (this.canUseSkill(u) && cfg.skill) {
+      const sk = cfg.skill;
+      if (sk.category === 'support') {
+        if (sk.id === 'reflector_stance' || sk.id === 'disruptor_seal') {
+          return { action: 'support_skill' };
+        }
+        if (sk.id === 'arrow_recall') {
+          const nearbyAllies = allies.filter((a) => ctbHexDist(u, a) <= 2).length;
+          if (u.hp <= u.maxHp * 0.5 && nearbyAllies >= 2) {
+            return { action: 'support_skill' };
+          }
+        }
+      } else if (sk.category === 'attack') {
+        if (sk.id === 'spread_nova') {
+          const hits = allies.filter((a) => ctbHexDist(u, a) <= sk.radius);
+          if (hits.length >= 2) return { action: 'attack_skill', targetHex: { q: u.q, r: u.r } };
+        } else if (sk.id === 'railgun_meteor') {
+          let bestCell = null;
+          let bestCount = 0;
+          this.grid.forEach((cell) => {
+            if (ctbHexDist(u, cell) > sk.castRange) return;
+            const count = allies.filter((a) => ctbHexDist(cell, a) <= sk.splashRadius).length;
+            if (count >= 2 && count > bestCount) {
+              bestCount = count;
+              bestCell = { q: cell.q, r: cell.r };
+            }
+          });
+          if (bestCell) return { action: 'attack_skill', targetHex: bestCell };
+        } else if (sk.id === 'ironclad_drain') {
+          const adjAllies = allies.filter((a) => ctbHexDist(u, a) === 1);
+          if (adjAllies.length > 0 && (u.hp < u.maxHp * 0.85 || adjAllies.some((a) => a.hp >= 40))) {
+            adjAllies.sort((a, b) => b.hp - a.hp);
+            return { action: 'attack_skill', targetHex: { q: adjAllies[0].q, r: adjAllies[0].r } };
+          }
+        }
+      }
+    }
+
     const currentTargets = this.getValidAttackTargets(u);
 
     if (currentTargets.length > 0) {
@@ -682,7 +974,6 @@ export class CtbTacticsEngine {
     const reachable = this.getReachableForActive();
     if (reachable.size === 0) return { action: 'wait' };
 
-    const allies = this.units.filter((a) => a.alive && a.team === 'ally');
     const coreThreat = allies.find((a) => ctbHexDist(a, enemyCore) <= 3);
 
     let bestMove = null;
