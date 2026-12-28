@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HEX BASTION - 将棋式リアルタイム反転防衛戦</title>
+  <title>HEX BASTION - 将棋式CTB反転防衛戦</title>
   <link rel="icon" type="image/jpeg" href="icon.jpg">
   <link rel="apple-touch-icon" href="icon.jpg">
-  <meta property="og:title" content="HEX BASTION - 将棋式リアルタイム反転防衛戦">
-  <meta property="og:description" content="六角盤面で繰り広げるリアルタイム戦略バトル！挟んでオセロ反転、コアを撃ち抜け！">
+  <meta property="og:title" content="HEX BASTION - 将棋式CTB反転防衛戦">
+  <meta property="og:description" content="六角盤面で繰り広げるCTBターン制戦略バトル！挟んでオセロ反転、相手コアを撃ち抜け！">
   <meta property="og:image" content="icon.jpg">
   <!-- Google AdSense Ownership Verification -->
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5012440476019514" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="style.css?v=20261225e">
+  <link rel="stylesheet" href="style.css?v=20261228a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
@@ -235,7 +235,7 @@
         <div id="mode-opt-pvp" class="mode-choice-card">
           <div class="choice-icon">🌐</div>
           <div class="choice-title">ONLINE PVP</div>
-          <div class="choice-desc">Webオンライン対戦 (P2P)</div>
+          <div class="choice-desc">合言葉で友達とオンライン対戦</div>
         </div>
       </div>
 
@@ -391,62 +391,64 @@
         </div>
         <div class="quick-rules-grid">
           <div class="quick-rule-card">
+            <span class="qrule-icon">⏱️</span>
+            <div class="qrule-title">CTBターン制</div>
+            <div class="qrule-desc">素早さ順に行動！行動の重さで次の番までの待機CTが変化</div>
+          </div>
+          <div class="quick-rule-card">
             <span class="qrule-icon">🎯</span>
             <div class="qrule-title">勝利条件</div>
-            <div class="qrule-desc">奥の敵コア（HP:20）を削り切ると勝利！</div>
+            <div class="qrule-desc">相手コア（3v3: HP120 / 5v5: 180 / 8v8: 240）撃破または相手全滅で勝利！</div>
           </div>
           <div class="quick-rule-card">
             <span class="qrule-icon">🔄</span>
-            <div class="qrule-title">オセロ反転</div>
-            <div class="qrule-desc">直線上「味方-敵-味方」で挟むと敵駒が自軍色へ寝返る！</div>
-          </div>
-          <div class="quick-rule-card">
-            <span class="qrule-icon">👣</span>
-            <div class="qrule-title">移動＆到着判定</div>
-            <div class="qrule-desc">駒を移動させると、到着した瞬間に挟み反転＆即時射撃！</div>
+            <div class="qrule-title">挟み込み反転</div>
+            <div class="qrule-desc">対向2マスに敵駒がいる状態で倒されると、最大HP30%で寝返る（1駒1回）！</div>
           </div>
           <div class="quick-rule-card">
             <span class="qrule-icon">⛰️</span>
-            <div class="qrule-desc">射程+1、障害物無視、低地からのオセロ反転を無効化！</div>
+            <div class="qrule-title">高台・加速パネル</div>
+            <div class="qrule-desc">高台は射程+1・攻撃1.3倍！加速パネルで待機CT25%短縮！</div>
           </div>
           <div class="quick-rule-card">
-            <span class="qrule-icon">🔄</span>
-            <div class="qrule-title">左右クリック回転</div>
-            <div class="qrule-desc">左クリックで順回転（時計回り）、右クリックで逆回転（反時計回り）！</div>
+            <span class="qrule-icon">✨</span>
+            <div class="qrule-title">駒スキル＆コア支援</div>
+            <div class="qrule-desc">各駒1試合1回の固有スキルと、味方10回行動ごとのコア支援が戦局を動かす！</div>
           </div>
           <div class="quick-rule-card">
             <span class="qrule-icon">🃏</span>
-            <div class="qrule-title">全10種戦術カード</div>
-            <div class="qrule-desc">無敵・ステルス・跳躍2倍・高台建造などで一発逆転！</div>
+            <div class="qrule-title">戦術カード3枚持ち込み</div>
+            <div class="qrule-desc">カードプールから3枚選んで持ち込み！重さと残り回数を管理して逆転！</div>
           </div>
         </div>
 
         <!-- Game Guide & Explanation Section (AdSense Review Compliant) -->
         <details open style="margin-top: 14px; background: rgba(7, 10, 19, 0.8); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 10px; padding: 14px; text-align: left;">
           <summary style="font-weight: 700; font-size: 0.95rem; color: #00e5ff; cursor: pointer; padding-bottom: 6px; border-bottom: 1px dashed rgba(56, 189, 248, 0.3);">
-            🏰 『HEX BASTION』将棋式リアルタイム反転防衛戦 攻略ガイド ＆ ルール解説
+            🏰 『HEX BASTION』将棋式CTB反転防衛戦 攻略ガイド ＆ ルール解説
           </summary>
           <div style="font-size: 0.84rem; line-height: 1.7; color: #cbd5e1; margin-top: 10px;">
-            <h3 style="font-size: 0.9rem; color: #fbbf24; margin-bottom: 4px;">■ 将棋の奥深さ × オセロの逆転劇 × リアルタイム戦術</h3>
+            <h3 style="font-size: 0.9rem; color: #fbbf24; margin-bottom: 4px;">■ 将棋の読み合い × 挟み込み反転 × CTB戦術</h3>
             <p style="margin-bottom: 10px;">
-              『HEX BASTION』は、六角形（ヘックス）グリッド上で自軍の戦術タワーユニットを操作し、敵本拠地コアの破壊を目指す新感覚のリアルタイム戦術シミュレーションゲームです。
-              各駒の移動・回転・射撃はリアルタイムに進行し、相手のスキを突いた位置取りと戦略的な挟み撃ちが勝利の鍵となります。
+              『HEX BASTION』は、六角形（ヘックス）盤面上で自軍の駒を操作し、相手の本拠地コアの破壊を目指すCTB（条件付きターン制）戦略シミュレーションゲームです。
+              画面左の行動順タイムラインを見ながら、移動・攻撃・向き変更・固有スキル・戦術カードを組み合わせて勝利を目指します。
             </p>
 
-            <h3 style="font-size: 0.9rem; color: #fbbf24; margin-bottom: 4px;">■ 核心ルール: オセロ反転（リバーサル・ハッキング）</h3>
+            <h3 style="font-size: 0.9rem; color: #fbbf24; margin-bottom: 4px;">■ 核心ルール: 挟み込み反転（リバーサル）</h3>
             <p style="margin-bottom: 10px;">
-              敵ユニットを「味方 ―― 敵 ―― 味方」の直線上で挟み込むと、敵タワーが一瞬で自軍色に反転！寝返って相手コアや敵駒を攻撃し始めます。
-              ステップ移動直後にも反転判定が発生するため、敵の背後へ急襲して一気に形勢を逆転させる「リバーサル」の快感が味わえます。
+              対象駒の両隣（対向する2マス）に敵駒がいる状態で致死ダメージを受けると、撃破される代わりに最大HPの30%で攻撃側の陣営へ反転します（1駒につき1試合1回まで）。
+              位置取りで挟み込みを狙うか、ダメージが0になる無敵効果などで反転を回避するかの読み合いが熱い戦いを生みます。
             </p>
 
-            <h3 style="font-size: 0.9rem; color: #fbbf24; margin-bottom: 4px;">■ 高台（CLIFF）の絶対的支配権</h3>
+            <h3 style="font-size: 0.9rem; color: #fbbf24; margin-bottom: 4px;">■ 高台・加速パネルとコア支援</h3>
             <p style="margin-bottom: 10px;">
-              マップ中央にそびえる「高台」に陣取ったユニットは、射程が＋1延長され、障害物を貫通する絶対要塞となります。さらに高台上のユニットは低地からの挟み撃ち反転を無効化するため、高台の早期占拠が勝敗を大きく左右します。
+              「高台」に陣取った駒は射程+1・攻撃力1.3倍の優位を得られ、「加速パネル」を踏むと行動後の待機CTが25%短縮されます。
+              さらに味方が10回行動するごとにコア支援が自動発動し、次に行動する味方（最大3体）へ守り・攻め・移動の支援バフが付与されます。
             </p>
 
-            <h3 style="font-size: 0.9rem; color: #fbbf24; margin-bottom: 4px;">■ 多彩なモード ＆ オンラインPVP</h3>
+            <h3 style="font-size: 0.9rem; color: #fbbf24; margin-bottom: 4px;">■ 多彩なモード ＆ オンライン対戦</h3>
             <p>
-              「VS CPU（EASY/NORMAL/HARD）」でのソロプレイに加え、WebRTCを活用したP2Pリアルタイム通信による「ONLINE PVP対戦」を搭載。世界中のプレイヤーと戦略を競い合い、レートを競うことができます。
+              「VS CPU（EASY/NORMAL/HARD）」の3対3・5対5・8対8に加え、合言葉やランダムマッチで遊べる「ONLINE PVP（Firebase中継通信）」を搭載。持ち込み戦術カード3枚はスパイサテライト等で偵察するまで非公開となり、心理戦も楽しめます。
             </p>
           </div>
         </details>
@@ -515,39 +517,32 @@
       </div>
       <div class="modal-body">
         <div class="help-section">
-          <h3>🎯 ゲームの目的 ＆ 将棋式レイアウト</h3>
-          <p>手前があなたの本拠地コア（HP:20）、奥が敵コアです。奥の敵陣へ向かって部隊を進軍させ、相手コアの破壊を目指します。敵の攻撃や進軍は自軍ユニットで防ぎ、挟み撃ちで敵ユニットを寝返らせましょう。</p>
+          <h3>🎯 ゲームの目的 ＆ CTBターン制</h3>
+          <p>手前があなたの本拠地コア、奥が相手コアです（初期HPは対戦規模ごとに設定：3v3=120 / 5v5=180 / 8v8=240）。相手コアの破壊または相手ユニットの全滅で勝利となります。行動順は素早さベースのCTB（条件付きターン制）で決まり、行動の重さに応じて次の番までの待機CTが変化します。</p>
         </div>
         <div class="help-section">
-          <h3>🔄 オセロ反転（リバーサル・ハッキング）</h3>
-          <p>ヘックスの直線上で<strong>「味方 ―― 敵 ―― 味方」</strong>と挟み撃ちを作ると、敵タワーが一瞬で自軍色に反転！寝返って相手を攻撃します。移動直後にも反転判定が発生するため、敵の背後へステップして奇襲反転を狙えます。</p>
+          <h3>🔄 挟み込み反転（リバーサル）</h3>
+          <p>対象駒の両隣（対向する2マス）に敵駒がいる状態で致死ダメージを受けると、倒れる代わりに最大HPの30%で攻撃側の陣営へ反転します（1駒につき1試合1回まで）。無敵効果などでダメージが0の場合は反転しません。</p>
         </div>
         <div class="help-section">
-          <h3>👣 駒の移動 ＆ 到着時即時判定</h3>
-          <p>味方駒をクリック ➔ 緑のマス（👣）をクリックでスライド移動。<strong>到着した瞬間に「反転判定」と「正面即時射撃」が発動</strong>します！その場で<strong>左クリックすると順回転（時計回り）</strong>、<strong>右クリックすると逆回転（反時計回り）</strong>に向きを変えられます。</p>
+          <h3>👣 移動・攻撃・回転・固有スキル</h3>
+          <p>自分の駒の番には「移動（移動後に攻撃・回転・行動終了が可能）」「攻撃」「回転（6方向プレビュー付き）」「待機」を選べます。各駒は1試合に1回使える固有スキルを持ち、手番の行動回数を消費せず（支援型）または通常攻撃の置き換え（攻撃型）として発動できます。</p>
         </div>
         <div class="help-section">
-          <h3>⛰️ 高台（CLIFF）の優位性</h3>
-          <p>高台（通常マスの約4倍の高さ）に陣取ったユニットは、<strong>「射程＋1」「障害物無視」「低地からの反転無効」</strong>という超強力な絶対要塞になります。相手より先に高台を確保するのが勝敗の鍵です。</p>
+          <h3>⛰️ 高台・加速パネル ＆ 🔷 コア支援</h3>
+          <p>高台に乗った駒は射程+1・攻撃力1.3倍になります。加速パネルを踏むと行動後の待機CTが25%短縮されます。さらに味方が10回行動するごとにコア支援が自動発動し、次に行動する味方最大3体へ支援バフ（守り・攻め・移動）を付与します。</p>
         </div>
         <div class="help-section">
-          <h3>🛡️ 駒の個性（全6種類）</h3>
-          <ul class="unit-manual-list">
-            <li><strong>🏹 アロータワー</strong>: 早撃ち・全方向1マス移動・射程3。前線の制圧と機動力の基本型。</li>
-            <li><strong>💥 スプレッド</strong>: 扇状近接・全方向1マス移動・正面3方向射程1。チョークポイントの封鎖に最適。</li>
-            <li><strong>🎯 レールガン</strong>: 長距離狙撃・射程5。移動後リキャストが長いが、高台に据えると凶悪な長距離砲台に。</li>
-            <li><strong>🛡️ アイアンクラッド</strong>: 重戦車・前方3方向のみ移動・高耐久。挟まれてもシールドで1度反転を防ぐ。</li>
-            <li><strong>🌀 ディスラプター</strong>: 妨害機・全方向1マス移動・射程3。射線上の敵の向きをランダムに狂わせ陣形を崩す。</li>
-            <li><strong>🪞 リフレクター</strong>: 反射板・全方向1マス移動。味方レーザーを60度屈折させ、ありえない角度から挟み撃ちを作る。</li>
-          </ul>
+          <h3>🃏 戦術カード（3枚持ち込み・重さ制）</h3>
+          <p>試合前にカードプールから重複なしで3枚を選んで持ち込みます（相手にはスパイサテライト等で偵察するまで非公開）。カード使用は1ターン1枚までで、効果に応じた「重さ」が行動後の待機CTに加算されます。</p>
         </div>
         <div class="help-section">
           <h3>🎥 3D視点切り替え</h3>
-          <p>複雑なマウスドラッグ操作を排し、上部HUDの <strong>[🎥 視点切替]</strong> ボタンをクリックするだけで、立体的な<strong>「斜め3D視点」</strong>と盤面が正確に見渡せる<strong>「真上俯瞰（2.5D）視点」</strong>をいつでもワンタッチで切り替えられます。マウスホイールで距離の拡大縮小も可能です。</p>
+          <p>上部HUDの <strong>[🎥 視点切替]</strong> ボタンで立体的な<strong>「斜め3D視点」</strong>と<strong>「真上俯瞰（2.5D）視点」</strong>を切り替えられます。ホイールや右上の拡大・縮小・全体ボタンで盤面全体の確認も可能です。</p>
         </div>
         <div class="help-section">
           <h3>🏆 レートシステム（個人数値・自動保存）</h3>
-          <p>初期値・下限値は100。勝てば<strong>相手レートの25%を獲得</strong>、負ければ<strong>自分のレートの10%を失います</strong>（ブラウザの <code>localStorage</code> に自動保存されます。なお、VS CPU戦で説明書📖・カード図鑑🃏を開いている間は試合が一時停止します）。</p>
+          <p>初期値・下限値は100。勝てば<strong>相手レートの25%を獲得</strong>、負ければ<strong>自分のレートの10%を失います</strong>（ブラウザの <code>localStorage</code> に自動保存されます）。</p>
         </div>
       </div>
     </div>
@@ -597,6 +592,6 @@
     <div style="margin-top: 4px;">© 2026 yukiyanArt. All rights reserved.</div>
   </footer>
 
-  <script src="game.js?v=20261225e"></script>
+  <script src="game.js?v=20261228a"></script>
 </body>
 </html>
