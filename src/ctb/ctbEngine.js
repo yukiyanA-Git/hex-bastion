@@ -10,6 +10,7 @@
 import { HEX_DIRECTIONS, TERRAIN } from '../core/constants.js';
 import {
   CTB_ACTION_COSTS,
+  CTB_AI_DIFFICULTY_PROFILES,
   CTB_CARDS_DB,
   CTB_CORE_SUPPORT_CONFIG,
   CTB_GIMMICKS,
@@ -1380,22 +1381,44 @@ export class CtbTacticsEngine {
     return { ok: true, card, caster: u, ...effectResult };
   }
 
+  _estimateThreatAtHex(q, r, targetTeam) {
+    const oppTeam = targetTeam === 'ally' ? 'enemy' : 'ally';
+    let threat = 0;
+    for (const opp of this.units) {
+      if (!opp.alive || opp.team !== oppTeam) continue;
+      const dist = ctbHexDist({ q, r }, opp);
+      const effReach = this.getEffectiveMove(opp) + this.getEffectiveRange(opp);
+      if (dist <= effReach) {
+        threat += this.getEffectiveAtk(opp) * (dist <= this.getEffectiveRange(opp) ? 1.0 : 0.65);
+      }
+    }
+    return threat;
+  }
+
+  _getNextOpposingActorId(team) {
+    const oppTeam = team === 'ally' ? 'enemy' : 'ally';
+    const tl = this.getCtbTimeline(8);
+    const slot = tl.find((s) => s.team === oppTeam && !s.isCurrent);
+    return slot ? slot.unitId : null;
+  }
+
   /**
-   * Tactical AI with Core Defense & Move-then-Attack awareness:
-   * 1. If target in range -> Attack (Core or lowest HP ally).
-   * 2. If Enemy Core is threatened (ally unit within range 3 of Enemy Core) -> Ironclad defends Core or units intercept threat.
-   * 3. If rotating brings target into range -> Rotate.
-   * 4. Otherwise Move toward High Ground, Boost Pad, Core Defense, or optimal range (and attack after move if target enters range).
+   * Tactical AI differentiated by difficulty profile (EASY / NORMAL / HARD):
+   * - EASY: skips some cards/skills, adds move score noise, doesn't always prioritize Core.
+   * - NORMAL: baseline tactical AI.
+   * - HARD: evaluates incoming damage, pinch risk/opportunity, lethal, next actor, card/skill conservation & core support preview.
    */
-  decideEnemyAction() {
+  decideEnemyAction(difficulty = 'NORMAL', rng = Math.random) {
     const u = this.getActiveUnit();
     if (!u || u.team !== 'enemy') return { action: 'wait' };
 
+    const profile = CTB_AI_DIFFICULTY_PROFILES[difficulty] || CTB_AI_DIFFICULTY_PROFILES.NORMAL;
     const cfg = CTB_UNIT_CONFIGS[u.kind];
     const allyCore = this.cores.ally;
     const enemyCore = this.cores.enemy;
     const allies = this.units.filter((a) => a.alive && a.team === 'ally');
     const enemies = this.units.filter((e) => e.alive && e.team === 'enemy');
+    const nextAllyId = profile.prioritizeNextActor ? this._getNextOpposingActorId('enemy') : null;
 
     // -1. Resolve Spy Satellite forced position_swap if pending
     if (this.spyPendingSwap && this.spyPendingSwap.team === 'enemy') {
@@ -1407,22 +1430,48 @@ export class CtbTacticsEngine {
     }
 
     // -0.5. CPU Card Check (1 card per turn, ignores if sealed or already used)
-    if (!u.sealed && !this.turnCardUsed) {
+    if (!u.sealed && !this.turnCardUsed && rng() <= profile.cardUseChance) {
       const availCards = this.getCardsForTeam('enemy').filter((c) => !c.used && this.canUseCard(c.id, 'enemy'));
+      const allyCs = this.coreSupport?.ally;
+      const enemyCs = this.coreSupport?.enemy;
+      const allyOffenseSoon = profile.reactToCoreSupport && allyCs && allyCs.nextBuffId === 'offense' && allyCs.count >= 8;
+      const enemyMobilitySoon = profile.reactToCoreSupport && enemyCs && enemyCs.nextBuffId === 'mobility' && enemyCs.count >= 9;
+
       for (const card of availCards) {
         if (card.id === 'spy_satellite') {
           return { action: 'use_card', cardId: card.id, targetHex: null };
         }
         if (card.id === 'invincible') {
-          const cand = [...enemies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).find((e) => e.invincibleHits === 0);
-          if (cand) return { action: 'use_card', cardId: card.id, targetHex: { q: cand.q, r: cand.r } };
+          const cands = [...enemies].filter((e) => e.invincibleHits === 0);
+          if (cands.length > 0) {
+            if (profile.evaluateIncomingDamage) {
+              cands.sort((a, b) => {
+                const ta = this._estimateThreatAtHex(a.q, a.r, 'enemy') + (allyOffenseSoon ? 15 : 0) - a.hp * 0.4;
+                const tb = this._estimateThreatAtHex(b.q, b.r, 'enemy') + (allyOffenseSoon ? 15 : 0) - b.hp * 0.4;
+                return tb - ta;
+              });
+              if (!profile.conserveCardsAndSkills || this._estimateThreatAtHex(cands[0].q, cands[0].r, 'enemy') > 0 || allyOffenseSoon) {
+                return { action: 'use_card', cardId: card.id, targetHex: { q: cands[0].q, r: cands[0].r } };
+              }
+            } else {
+              cands.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+              return { action: 'use_card', cardId: card.id, targetHex: { q: cands[0].q, r: cands[0].r } };
+            }
+          }
         }
         if (card.id === 'fortress') {
-          const cand = [...enemies].find((e) => !this.fortressBuffs.some((fb) => fb.unitId === e.id));
-          if (cand) return { action: 'use_card', cardId: card.id, targetHex: { q: cand.q, r: cand.r } };
+          const cands = [...enemies].filter((e) => !this.fortressBuffs.some((fb) => fb.unitId === e.id));
+          if (cands.length > 0) {
+            if (profile.conserveCardsAndSkills) {
+              cands.sort((a, b) => (b.kind === 'railgun' || b.kind === 'arrow' ? 1 : 0) - (a.kind === 'railgun' || a.kind === 'arrow' ? 1 : 0));
+            }
+            return { action: 'use_card', cardId: card.id, targetHex: { q: cands[0].q, r: cands[0].r } };
+          }
         }
         if (card.id === 'stealth' && this.teamStealthTurns.enemy === 0) {
-          return { action: 'use_card', cardId: card.id, targetHex: null };
+          if (!profile.conserveCardsAndSkills || allies.some((a) => !CTB_UNIT_CONFIGS[a.kind].aoeCone && !CTB_UNIT_CONFIGS[a.kind].piercing)) {
+            return { action: 'use_card', cardId: card.id, targetHex: null };
+          }
         }
         if (card.id === 'hyper_boost' && enemies.length >= 2) {
           return { action: 'use_card', cardId: card.id, targetHex: null };
@@ -1432,11 +1481,20 @@ export class CtbTacticsEngine {
           if (cand) return { action: 'use_card', cardId: card.id, targetHex: { q: cand.q, r: cand.r } };
         }
         if (card.id === 'overdrive') {
-          const hasAtk = this.getValidAttackTargets(u).length > 0;
+          const atkTargets = this.getValidAttackTargets(u);
+          const hasAtk = atkTargets.length > 0;
           const hasAtkSkill = cfg.skill && cfg.skill.category === 'attack' && this.canUseSkill(u);
-          if (hasAtk || hasAtkSkill) return { action: 'use_card', cardId: card.id, targetHex: null };
+          if (hasAtk || hasAtkSkill) {
+            if (profile.conserveCardsAndSkills && hasAtk) {
+              const previews = this.previewAttackOutcome(u, atkTargets[0]);
+              const worthIt = previews.some((p) => !p.isInvincible && (p.targetType === 'core' || p.currentHp > 12));
+              if (!worthIt && !hasAtkSkill) continue;
+            }
+            return { action: 'use_card', cardId: card.id, targetHex: null };
+          }
         }
         if (card.id === 'quick_step' && !this.hasMovedThisTurn && this.getValidAttackTargets(u).length === 0) {
+          if (enemyMobilitySoon) continue;
           return { action: 'use_card', cardId: card.id, targetHex: null };
         }
         if (card.id === 'turn_shuffle') {
@@ -1456,11 +1514,20 @@ export class CtbTacticsEngine {
     }
 
     // 0. CPU Skill Check (Support skills before moving/acting, Attack skills when condition met)
-    if (this.canUseSkill(u) && cfg.skill) {
+    if (this.canUseSkill(u) && cfg.skill && rng() <= profile.skillUseChance) {
       const sk = cfg.skill;
       if (sk.category === 'support') {
-        if (sk.id === 'reflector_stance' || sk.id === 'disruptor_seal') {
-          return { action: 'support_skill' };
+        if (sk.id === 'reflector_stance') {
+          if (!profile.conserveCardsAndSkills || allies.some((a) => this.getEffectiveRange(a) >= 2 && ctbHexDist(a, u) <= this.getEffectiveRange(a) + 2)) {
+            return { action: 'support_skill' };
+          }
+        }
+        if (sk.id === 'disruptor_seal') {
+          const nextAlly = allies.slice().sort((a, b) => a.ct - b.ct)[0];
+          const allyHasUnusedCards = this.getCardsForTeam('ally').some((c) => !c.used);
+          if (!profile.conserveCardsAndSkills || (nextAlly && (!nextAlly.skillUsed || allyHasUnusedCards))) {
+            return { action: 'support_skill' };
+          }
         }
         if (sk.id === 'arrow_recall') {
           const nearbyAllies = allies.filter((a) => ctbHexDist(u, a) <= 2).length;
@@ -1471,24 +1538,38 @@ export class CtbTacticsEngine {
       } else if (sk.category === 'attack') {
         if (sk.id === 'spread_nova') {
           const hits = allies.filter((a) => ctbHexDist(u, a) <= sk.radius);
-          if (hits.length >= 2) return { action: 'attack_skill', targetHex: { q: u.q, r: u.r } };
+          const hasLethalOrRev = profile.prioritizeLethal && this.previewSkillOutcome(u).some((p) => p.isLethal || p.wouldReverse);
+          if (hits.length >= 2 || hasLethalOrRev) return { action: 'attack_skill', targetHex: { q: u.q, r: u.r } };
         } else if (sk.id === 'railgun_meteor') {
           let bestCell = null;
-          let bestCount = 0;
+          let bestScore = 0;
           this.grid.forEach((cell) => {
             if (ctbHexDist(u, cell) > sk.castRange) return;
-            const count = allies.filter((a) => ctbHexDist(cell, a) <= sk.splashRadius).length;
-            if (count >= 2 && count > bestCount) {
-              bestCount = count;
+            const hits = allies.filter((a) => ctbHexDist(cell, a) <= sk.splashRadius);
+            if (hits.length === 0) return;
+            let score = hits.length >= 2 ? hits.length * 100 : 0;
+            if (profile.prioritizeLethal) {
+              const prev = this.previewSkillOutcome(u, { q: cell.q, r: cell.r });
+              for (const p of prev) {
+                if (p.wouldReverse) score += 250;
+                else if (p.isLethal) score += 180;
+                if (p.id === nextAllyId) score += 70;
+              }
+            }
+            if (score > bestScore && (hits.length >= 2 || (profile.prioritizeLethal && score >= 180))) {
+              bestScore = score;
               bestCell = { q: cell.q, r: cell.r };
             }
           });
           if (bestCell) return { action: 'attack_skill', targetHex: bestCell };
         } else if (sk.id === 'ironclad_drain') {
-          const adjAllies = allies.filter((a) => ctbHexDist(u, a) === 1);
-          if (adjAllies.length > 0 && (u.hp < u.maxHp * 0.85 || adjAllies.some((a) => a.hp >= 40))) {
-            adjAllies.sort((a, b) => b.hp - a.hp);
-            return { action: 'attack_skill', targetHex: { q: adjAllies[0].q, r: adjAllies[0].r } };
+          const adjAllies = allies.filter((a) => !a.stealthed && ctbHexDist(u, a) === 1);
+          if (adjAllies.length > 0) {
+            const validAdj = profile.conserveCardsAndSkills ? adjAllies.filter((a) => a.invincibleHits === 0) : adjAllies;
+            if (validAdj.length > 0 && (u.hp < u.maxHp * 0.85 || validAdj.some((a) => a.hp >= 40))) {
+              validAdj.sort((a, b) => b.hp - a.hp);
+              return { action: 'attack_skill', targetHex: { q: validAdj[0].q, r: validAdj[0].r } };
+            }
           }
         }
       }
@@ -1498,6 +1579,44 @@ export class CtbTacticsEngine {
 
     if (currentTargets.length > 0) {
       if (cfg.piercing) return { action: 'attack', targetHex: currentTargets[0] };
+
+      if (!profile.preferCoreAttack) {
+        // EASY: may pick an immediate unit target instead of Core
+        const unitTargets = currentTargets.filter((h) => !(h.q === allyCore.q && h.r === allyCore.r));
+        if (unitTargets.length > 0) {
+          const pickIdx = Math.floor(rng() * unitTargets.length);
+          return { action: 'attack', targetHex: unitTargets[pickIdx] };
+        }
+        return { action: 'attack', targetHex: currentTargets[0] };
+      }
+
+      if (profile.prioritizeLethal || profile.evaluatePinchOpportunity || profile.prioritizeNextActor) {
+        // HARD: score each target using previewAttackOutcome
+        let bestHex = currentTargets[0];
+        let bestScore = -1e9;
+        for (const h of currentTargets) {
+          const previews = this.previewAttackOutcome(u, h);
+          let sc = 0;
+          for (const p of previews) {
+            if (p.targetType === 'core') {
+              sc += p.isLethal ? 5000 : 220;
+            } else {
+              if (p.isInvincible) sc -= 300;
+              if (profile.evaluatePinchOpportunity && p.wouldReverse) sc += 900;
+              if (profile.prioritizeLethal && p.isLethal) sc += 650;
+              if (profile.prioritizeNextActor && p.id === nextAllyId) sc += 250;
+              sc += (100 - Math.min(100, p.afterHp)) + p.expectedDmg;
+            }
+          }
+          if (sc > bestScore) {
+            bestScore = sc;
+            bestHex = h;
+          }
+        }
+        return { action: 'attack', targetHex: bestHex };
+      }
+
+      // NORMAL: Core priority -> lowest HP unit
       const coreHit = currentTargets.find((h) => h.q === allyCore.q && h.r === allyCore.r);
       if (coreHit) return { action: 'attack', targetHex: coreHit };
       let bestHex = currentTargets[0];
@@ -1519,7 +1638,11 @@ export class CtbTacticsEngine {
       const targets = this.getValidAttackTargets(u, d);
       if (targets.length === 0) continue;
       let score = targets.length * 25;
-      if (targets.some((h) => h.q === allyCore.q && h.r === allyCore.r)) score += 60;
+      if (profile.preferCoreAttack && targets.some((h) => h.q === allyCore.q && h.r === allyCore.r)) score += 60;
+      if (profile.prioritizeNextActor && targets.some((h) => {
+        const a = this.units.find((al) => al.alive && al.team === 'ally' && al.q === h.q && al.r === h.r);
+        return a && a.id === nextAllyId;
+      })) score += 45;
       if (score > bestRotScore) {
         bestRotScore = score;
         bestRotDir = d;
@@ -1573,6 +1696,21 @@ export class CtbTacticsEngine {
         score -= minAllyDist * 14;
       } else if (minAllyDist >= 2 && minAllyDist <= cfg.attackRange) {
         score += 20;
+      }
+
+      // HARD: incoming damage & pinch risk evaluation
+      if (profile.evaluateIncomingDamage && u.invincibleHits === 0) {
+        const threatDmg = this._estimateThreatAtHex(cell.q, cell.r, 'enemy');
+        const hpRatio = u.hp / u.maxHp;
+        score -= threatDmg * (hpRatio < 0.5 ? 2.2 : 1.1);
+      }
+      if (profile.evaluatePinchRisk && !u.reversedOnce && this.checkPinchCondition({ q: cell.q, r: cell.r }, 'ally')) {
+        score -= (u.hp <= 40 ? 220 : 90);
+      }
+
+      // EASY: add random noise to move scoring
+      if (profile.moveNoise > 0) {
+        score += (rng() - 0.5) * 2 * profile.moveNoise;
       }
 
       if (score > bestMoveScore) {

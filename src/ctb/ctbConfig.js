@@ -213,6 +213,51 @@ export const CTB_UNIT_CONFIGS = {
 
 export const DEFAULT_CTB_DECK = ['hyper_boost', 'quick_step', 'overdrive'];
 
+export const CTB_AI_DIFFICULTY_PROFILES = {
+  EASY: {
+    id: 'EASY',
+    cardUseChance: 0.45,
+    skillUseChance: 0.5,
+    moveNoise: 45,
+    preferCoreAttack: false,
+    evaluateIncomingDamage: false,
+    evaluatePinchRisk: false,
+    evaluatePinchOpportunity: false,
+    prioritizeLethal: false,
+    prioritizeNextActor: false,
+    conserveCardsAndSkills: false,
+    reactToCoreSupport: false
+  },
+  NORMAL: {
+    id: 'NORMAL',
+    cardUseChance: 1.0,
+    skillUseChance: 1.0,
+    moveNoise: 0,
+    preferCoreAttack: true,
+    evaluateIncomingDamage: false,
+    evaluatePinchRisk: false,
+    evaluatePinchOpportunity: false,
+    prioritizeLethal: false,
+    prioritizeNextActor: false,
+    conserveCardsAndSkills: false,
+    reactToCoreSupport: false
+  },
+  HARD: {
+    id: 'HARD',
+    cardUseChance: 1.0,
+    skillUseChance: 1.0,
+    moveNoise: 0,
+    preferCoreAttack: true,
+    evaluateIncomingDamage: true,
+    evaluatePinchRisk: true,
+    evaluatePinchOpportunity: true,
+    prioritizeLethal: true,
+    prioritizeNextActor: true,
+    conserveCardsAndSkills: true,
+    reactToCoreSupport: true
+  }
+};
+
 export const CTB_CORE_SUPPORT_CONFIG = {
   chargeInterval: 10,
   maxTargets: 3,
